@@ -1,5 +1,8 @@
 name: Build APK
 on: [push, workflow_dispatch]
+concurrency:
+  group: build-apk
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,9 +18,11 @@ jobs:
       - run: flutter create --platforms=android .
       - run: cp -r ikon/. android/app/src/main/res/
       - run: sed -i 's/android:label="[^"]*"/android:label="Pendakwaan Syariah"/' android/app/src/main/AndroidManifest.xml
+      - run: sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g/' android/gradle.properties
       - run: flutter pub get
-      - run: flutter build apk --release
+      - run: flutter build apk --release --target-platform android-arm,android-arm64
       - uses: actions/upload-artifact@v4
         with:
           name: apk
           path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 3
