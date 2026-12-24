@@ -233,10 +233,18 @@ class Utama extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: emas, width: 1.5),
           ),
-          child: const Column(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.balance, color: emas, size: 44),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Image.asset('assets/logo/logo_perlis.png',
+                    width: 80, height: 80),
+              ),
               SizedBox(height: 12),
               Text('Pendakwaan Syariah',
                   style: TextStyle(
