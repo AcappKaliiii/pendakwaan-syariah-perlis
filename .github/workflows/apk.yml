@@ -13,6 +13,8 @@ jobs:
         with:
           channel: stable
       - run: flutter create --platforms=android .
+      - run: cp -r ikon/. android/app/src/main/res/
+      - run: sed -i 's/android:label="[^"]*"/android:label="Pendakwaan Syariah"/' android/app/src/main/AndroidManifest.xml
       - run: flutter pub get
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
