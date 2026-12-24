@@ -1,0 +1,30 @@
+name: pendakwaan_syariah_perlis
+description: Rujukan enakmen dan jenis kes jenayah syariah.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.9.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  pdfrx: ^2.4.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/pdf/johor/
+    - assets/pdf/kedah/
+    - assets/pdf/kelantan/
+    - assets/pdf/melaka/
+    - assets/pdf/negeri_sembilan/
+    - assets/pdf/pahang/
+    - assets/pdf/perak/
+    - assets/pdf/perlis/
+    - assets/pdf/pulau_pinang/
+    - assets/pdf/sabah/
+    - assets/pdf/sarawak/
+    - assets/pdf/selangor/
+    - assets/pdf/terengganu/
+    - assets/pdf/wilayah_persekutuan/
