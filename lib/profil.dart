@@ -14,6 +14,7 @@ import 'main.dart';
 // Tetapan dan rekod download, disimpan dalam telefon.
 class Tetapan extends ChangeNotifier {
   bool gelap = false;
+  bool sudahMula = false; // Benar selepas butang Mula ditekan.
   double saizTulisan = 1.0;
   String nama = '';
   String jawatan = '';
@@ -80,6 +81,7 @@ class Tetapan extends ChangeNotifier {
       if (!await f.exists()) return;
       final d = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
       gelap = d['gelap'] as bool? ?? false;
+      sudahMula = d['sudahMula'] as bool? ?? false;
       saizTulisan = (d['saiz'] as num? ?? 1).toDouble();
       nama = d['nama'] as String? ?? '';
       jawatan = d['jawatan'] as String? ?? '';
@@ -105,6 +107,7 @@ class Tetapan extends ChangeNotifier {
     final f = await _fail();
     await f.writeAsString(jsonEncode({
       'gelap': gelap,
+      'sudahMula': sudahMula,
       'saiz': saizTulisan,
       'nama': nama,
       'jawatan': jawatan,

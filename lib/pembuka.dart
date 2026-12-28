@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import 'bahasa.dart';
 import 'main.dart';
+import 'profil.dart';
+import 'selamat.dart';
 
 // Skrin pembuka beranimasi. App dimuatkan di belakangnya.
 class Pembuka extends StatefulWidget {
@@ -20,6 +22,8 @@ class _PembukaState extends State<Pembuka> with TickerProviderStateMixin {
       vsync: this, duration: const Duration(milliseconds: 2200));
   bool pudar = false;
   bool selesai = false;
+  bool mula = tetapan.sudahMula;
+  bool tutup = tetapan.sudahMula;
 
   @override
   void initState() {
@@ -148,6 +152,24 @@ class _PembukaState extends State<Pembuka> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     return Stack(children: [
       const Rangka(),
+      if (!tutup)
+        Positioned.fill(
+          child: IgnorePointer(
+            ignoring: mula,
+            child: AnimatedOpacity(
+              opacity: mula ? 0 : 1,
+              duration: const Duration(milliseconds: 500),
+              onEnd: () => setState(() => tutup = true),
+              child: SelamatDatang(
+                  tampil: pudar,
+                  mula: () {
+                    setState(() => mula = true);
+                    tetapan.sudahMula = true;
+                    tetapan.simpan();
+                  }),
+            ),
+          ),
+        ),
       if (!selesai)
         Positioned.fill(
           child: AnimatedOpacity(

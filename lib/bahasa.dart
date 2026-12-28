@@ -7,6 +7,10 @@ extension Terjemah on String {
 }
 
 const _inggeris = <String, String>{
+  'Selamat Datang': 'Welcome',
+  'APLIKASI RUJUKAN PENDAKWAAN SYARIAH NEGERI PERLIS':
+      'PERLIS SYARIAH PROSECUTION REFERENCE APP',
+  'Mula': 'Start',
   'Tutup': 'Close',
   'Memuatkan': 'Loading',
   'Log masuk': 'Log in',
