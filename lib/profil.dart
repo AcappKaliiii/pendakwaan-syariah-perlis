@@ -223,7 +223,7 @@ class Profil extends StatelessWidget {
                   trailing: TextButton(
                     onPressed: () async {
                       if (await sahkan(context, 'Log keluar?'.tr)) {
-                        await FirebaseAuth.instance.signOut();
+                        await logKeluar();
                       }
                     },
                     child: Text('Log keluar'.tr),

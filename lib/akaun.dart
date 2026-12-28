@@ -1,7 +1,33 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 import 'bahasa.dart';
+
+// Log masuk Google terus dalam telefon, tanpa membuka browser.
+Future<void>? _sedia;
+
+Future<void> _sediakanGoogle() => _sedia ??= GoogleSignIn.instance.initialize(
+      serverClientId:
+          '894345623796-qc3cjoear1e57nam177o45gpegsj69qh.apps.googleusercontent.com',
+    );
+
+Future<UserCredential> logMasukGoogle() async {
+  await _sediakanGoogle();
+  final akaun = await GoogleSignIn.instance.authenticate();
+  return FirebaseAuth.instance.signInWithCredential(
+      GoogleAuthProvider.credential(idToken: akaun.authentication.idToken));
+}
+
+Future<void> logKeluar() async {
+  await FirebaseAuth.instance.signOut();
+  try {
+    await _sediakanGoogle();
+    await GoogleSignIn.instance.signOut();
+  } catch (_) {
+    // Bukan akaun Google: tiada apa perlu dibuat.
+  }
+}
 
 class HalamanLogMasuk extends StatefulWidget {
   const HalamanLogMasuk({super.key});
@@ -55,6 +81,10 @@ class _HalamanLogMasukState extends State<HalamanLogMasuk> {
       if (mounted) Navigator.pop(context);
     } on FirebaseAuthException catch (e) {
       if (mounted) _papar(_ralat(e.code));
+    } on GoogleSignInException catch (e) {
+      if (mounted && e.code != GoogleSignInExceptionCode.canceled) {
+        _papar('${'Gagal. Sila cuba lagi.'.tr} (${e.code.name})');
+      }
     } catch (_) {
       if (mounted) _papar('Gagal. Sila cuba lagi.');
     } finally {
@@ -142,8 +172,7 @@ class _HalamanLogMasukState extends State<HalamanLogMasuk> {
             label: Text('Log masuk dengan Google'.tr),
             onPressed: sibuk
                 ? null
-                : () => _jalankan(() => FirebaseAuth.instance
-                    .signInWithProvider(GoogleAuthProvider())),
+                : () => _jalankan(logMasukGoogle),
           ),
           TextButton(
             onPressed: sibuk ? null : () => setState(() => daftar = !daftar),
