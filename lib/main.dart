@@ -10,6 +10,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 import 'bahasa.dart';
 import 'data.dart';
+import 'latar.dart';
 import 'pembuka.dart';
 import 'profil.dart';
 
@@ -257,10 +258,15 @@ class _RangkaState extends State<Rangka> {
           ),
         ],
       ),
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 250),
-        child: KeyedSubtree(key: ValueKey(tab), child: halaman[tab]),
-      ),
+      body: Stack(children: [
+        const Positioned.fill(child: LatarBergerak()),
+        Positioned.fill(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            child: KeyedSubtree(key: ValueKey(tab), child: halaman[tab]),
+          ),
+        ),
+      ]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
         onDestinationSelected: pergi,
