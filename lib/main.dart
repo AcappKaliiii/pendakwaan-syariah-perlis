@@ -6,38 +6,42 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import 'bahasa.dart';
 import 'data.dart';
+import 'profil.dart';
 
 const hijau = Color(0xFF0B5D3B);
 const hijauGelap = Color(0xFF06331F);
 const emas = Color(0xFFD4AF37);
 
-void main() => runApp(const AplikasiPendakwaan());
-
-class AplikasiPendakwaan extends StatefulWidget {
-  const AplikasiPendakwaan({super.key});
-
-  @override
-  State<AplikasiPendakwaan> createState() => _AplikasiPendakwaanState();
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await tetapan.muat();
+  runApp(const AplikasiPendakwaan());
 }
 
-class _AplikasiPendakwaanState extends State<AplikasiPendakwaan> {
-  ThemeMode mod = ThemeMode.light;
+class AplikasiPendakwaan extends StatelessWidget {
+  const AplikasiPendakwaan({super.key});
 
   ThemeData _tema(Brightness b) =>
       ThemeData(colorSchemeSeed: hijau, brightness: b);
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Pendakwaan Syariah Perlis',
-      debugShowCheckedModeBanner: false,
-      theme: _tema(Brightness.light),
-      darkTheme: _tema(Brightness.dark),
-      themeMode: mod,
-      home: Rangka(
-        tukarMod: () => setState(() => mod =
-            mod == ThemeMode.light ? ThemeMode.dark : ThemeMode.light),
+    return ListenableBuilder(
+      listenable: tetapan,
+      builder: (context, _) => MaterialApp(
+        title: 'Pendakwaan Syariah Perlis',
+        debugShowCheckedModeBanner: false,
+        theme: _tema(Brightness.light),
+        darkTheme: _tema(Brightness.dark),
+        themeMode: tetapan.gelap ? ThemeMode.dark : ThemeMode.light,
+        builder: (context, anak) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(tetapan.saizTulisan)),
+          child: anak!,
+        ),
+        home: const Rangka(),
       ),
     );
   }
@@ -80,8 +84,13 @@ Future<List<String>> muatSemuaPdf() async {
 // Download sekali sahaja; selepas itu dibuka dari telefon.
 Future<File> ambilPdf(String laluan) async {
   final dir = await getApplicationSupportDirectory();
-  final fail = File('${dir.path}/${versiPdf[laluan]}.pdf');
-  if (await fail.exists()) return fail;
+  final versi = versiPdf[laluan] ?? tetapan.download[laluan];
+  if (versi == null) throw const HttpException('Senarai belum dimuat');
+  final fail = File('${dir.path}/$versi.pdf');
+  if (await fail.exists()) {
+    await tetapan.rekod(laluan, versi);
+    return fail;
+  }
   final url = Uri(
     scheme: 'https',
     host: 'raw.githubusercontent.com',
@@ -93,7 +102,9 @@ Future<File> ambilPdf(String laluan) async {
     if (r.statusCode != 200) throw HttpException('Ralat ${r.statusCode}');
     final sementara = File('${fail.path}.tmp');
     await r.stream.pipe(sementara.openWrite());
-    return sementara.rename(fail.path);
+    final siap = await sementara.rename(fail.path);
+    await tetapan.rekod(laluan, versi);
+    return siap;
   } finally {
     klien.close();
   }
@@ -166,8 +177,7 @@ class _TekanState extends State<Tekan> {
 }
 
 class Rangka extends StatefulWidget {
-  const Rangka({super.key, required this.tukarMod});
-  final VoidCallback tukarMod;
+  const Rangka({super.key});
 
   @override
   State<Rangka> createState() => _RangkaState();
@@ -190,9 +200,9 @@ class _RangkaState extends State<Rangka> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: const Text('Senarai PDF gagal dimuat. Semak internet.'),
+        content: Text('Senarai PDF gagal dimuat. Semak internet.'.tr),
         duration: const Duration(days: 1),
-        action: SnackBarAction(label: 'Cuba lagi', onPressed: _muat),
+        action: SnackBarAction(label: 'Cuba lagi'.tr, onPressed: _muat),
       ));
     }
   }
@@ -201,12 +211,26 @@ class _RangkaState extends State<Rangka> {
 
   @override
   Widget build(BuildContext context) {
-    const tajuk = ['Utama', 'Enakmen Negeri', 'Jenis Kes', 'Carian Dokumen'];
+    return ListenableBuilder(
+      listenable: tetapan,
+      builder: (context, _) => _bina(context),
+    );
+  }
+
+  Widget _bina(BuildContext context) {
+    final tajuk = [
+      'Utama'.tr,
+      'Enakmen Negeri'.tr,
+      'Jenis Kes'.tr,
+      'Carian Dokumen'.tr,
+      'Profil'.tr
+    ];
     final halaman = [
       Utama(pdf: pdf, pergi: pergi),
       GridNegeri(pdf: pdf),
-      const SenaraiKes(),
+      SenaraiKes(key: ValueKey(tetapan.bahasa)),
       Carian(pdf: pdf),
+      Profil(key: ValueKey(tetapan.bahasa)),
     ];
     return Scaffold(
       appBar: AppBar(
@@ -215,9 +239,9 @@ class _RangkaState extends State<Rangka> {
         title: Text(tajuk[tab]),
         actions: [
           IconButton(
-            tooltip: 'Tukar mod cerah/gelap',
-            icon: const Icon(Icons.brightness_6),
-            onPressed: widget.tukarMod,
+            tooltip: 'Tetapan'.tr,
+            icon: const Icon(Icons.settings),
+            onPressed: () => buka(context, const HalamanTetapan()),
           ),
         ],
       ),
@@ -228,11 +252,12 @@ class _RangkaState extends State<Rangka> {
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
         onDestinationSelected: pergi,
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home), label: 'Utama'),
-          NavigationDestination(icon: Icon(Icons.menu_book), label: 'Enakmen'),
-          NavigationDestination(icon: Icon(Icons.gavel), label: 'Jenis Kes'),
-          NavigationDestination(icon: Icon(Icons.search), label: 'Carian'),
+        destinations: [
+          NavigationDestination(icon: Icon(Icons.home), label: 'Utama'.tr),
+          NavigationDestination(icon: Icon(Icons.menu_book), label: 'Enakmen'.tr),
+          NavigationDestination(icon: Icon(Icons.gavel), label: 'Jenis Kes'.tr),
+          NavigationDestination(icon: Icon(Icons.search), label: 'Carian'.tr),
+          NavigationDestination(icon: Icon(Icons.person), label: 'Profil'.tr),
         ],
       ),
     );
@@ -307,36 +332,36 @@ class Utama extends StatelessWidget {
                     width: 80, height: 80),
               ),
               SizedBox(height: 12),
-              Text('Pendakwaan Syariah',
+              Text('Pendakwaan Syariah'.tr,
                   style: TextStyle(
                       color: Colors.white,
                       fontSize: 24,
                       fontWeight: FontWeight.bold)),
-              Text('Negeri Perlis',
+              Text('Negeri Perlis'.tr,
                   style: TextStyle(color: emas, fontSize: 18)),
               SizedBox(height: 8),
-              Text('Rujukan enakmen dan jenis kes jenayah syariah',
+              Text('Rujukan enakmen dan jenis kes jenayah syariah'.tr,
                   style: TextStyle(color: Colors.white70)),
             ],
           ),
         ),
         const SizedBox(height: 12),
         Row(children: [
-          _angka('${senaraiNegeri.length}', 'Negeri'),
-          _angka('${senaraiJenisKes.length}', 'Kategori'),
-          _angka('${pdf.length}', 'Dokumen'),
+          _angka('${senaraiNegeri.length}', 'Negeri'.tr),
+          _angka('${senaraiJenisKes.length}', 'Kategori'.tr),
+          _angka('${pdf.length}', 'Dokumen'.tr),
         ]),
         const SizedBox(height: 12),
-        _menu(Icons.star, 'Enakmen Perlis', 'Akses pantas dokumen negeri Perlis',
+        _menu(Icons.star, 'Enakmen Perlis'.tr, 'Akses pantas dokumen negeri Perlis'.tr,
             () {
           final perlis = senaraiNegeri.firstWhere((n) => n.folder == 'perlis');
           buka(context, HalamanEnakmen(negeri: perlis, pdf: pdf));
         }),
-        _menu(Icons.menu_book, 'Enakmen Semua Negeri',
-            'Pilih enakmen mengikut negeri', () => pergi(1)),
-        _menu(Icons.gavel, 'Jenis Kes', 'Kategori dan contoh kesalahan',
+        _menu(Icons.menu_book, 'Enakmen Semua Negeri'.tr,
+            'Pilih enakmen mengikut negeri'.tr, () => pergi(1)),
+        _menu(Icons.gavel, 'Jenis Kes'.tr, 'Kategori dan contoh kesalahan'.tr,
             () => pergi(2)),
-        _menu(Icons.search, 'Carian Dokumen', 'Cari PDF merentas negeri',
+        _menu(Icons.search, 'Carian Dokumen'.tr, 'Cari PDF merentas negeri'.tr,
             () => pergi(3)),
       ],
     );
@@ -378,11 +403,11 @@ class GridNegeri extends StatelessWidget {
                     child: Icon(Icons.account_balance),
                   ),
                   const SizedBox(height: 8),
-                  Text(n.nama,
+                  Text(n.nama.tr,
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       style: const TextStyle(fontWeight: FontWeight.bold)),
-                  Text('$jumlah dokumen'),
+                  Text('$jumlah ${'dokumen'.tr}'),
                 ],
               ),
             ),
@@ -404,7 +429,7 @@ class KadPdf extends StatelessWidget {
       child: ListTile(
         leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
         title: Text(tajukPdf(laluan)),
-        subtitle: Text(namaNegeri(laluan)),
+        subtitle: Text(namaNegeri(laluan).tr),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => buka(context, HalamanPdf(laluan)),
       ),
@@ -423,9 +448,9 @@ class HalamanEnakmen extends StatelessWidget {
         .where((p) => p.startsWith('assets/pdf/${negeri.folder}/'))
         .toList();
     return Scaffold(
-      appBar: AppBar(title: Text('Enakmen ${negeri.nama}')),
+      appBar: AppBar(title: Text('${'Enakmen'.tr} ${negeri.nama.tr}')),
       body: fail.isEmpty
-          ? const Center(child: Text('Belum ada PDF untuk negeri ini.'))
+          ? Center(child: Text('Belum ada PDF untuk negeri ini.'.tr))
           : ListView(
               padding: const EdgeInsets.all(12),
               children: [for (final f in fail) KadPdf(f)],
@@ -462,22 +487,21 @@ class SenaraiKes extends StatelessWidget {
                 foregroundColor: emas,
                 child: Icon(ikon[i % ikon.length]),
               ),
-              title: Text(senaraiJenisKes[i].nama),
-              subtitle: Text('${senaraiJenisKes[i].contoh.length} contoh'),
+              title: Text(senaraiJenisKes[i].nama.tr),
+              subtitle: Text('${senaraiJenisKes[i].contoh.length} ${'contoh'.tr}'),
               children: [
                 for (final c in senaraiJenisKes[i].contoh)
                   ListTile(
                     dense: true,
                     leading: const Icon(Icons.check_circle_outline),
-                    title: Text(c),
+                    title: Text(c.tr),
                   ),
               ],
             ),
           ),
-        const Padding(
+        Padding(
           padding: EdgeInsets.all(12),
-          child: Text('Rujukan umum sahaja. Kesalahan dan hukuman berbeza '
-              'mengikut negeri; rujuk enakmen terkini.'),
+          child: Text('Rujukan umum sahaja. Kesalahan dan hukuman berbeza mengikut negeri; rujuk enakmen terkini.'.tr),
         ),
       ],
     );
@@ -508,7 +532,7 @@ class _CarianState extends State<Carian> {
         child: TextField(
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.search),
-            hintText: 'Tajuk dokumen atau negeri',
+            hintText: 'Tajuk dokumen atau negeri'.tr,
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(30)),
           ),
           onChanged: (v) => setState(() => kata = v),
@@ -516,7 +540,7 @@ class _CarianState extends State<Carian> {
       ),
       Expanded(
         child: hasil.isEmpty
-            ? const Center(child: Text('Tiada dokumen dijumpai.'))
+            ? Center(child: Text('Tiada dokumen dijumpai.'.tr))
             : ListView(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 children: [for (final p in hasil) KadPdf(p)],
@@ -546,24 +570,24 @@ class _HalamanPdfState extends State<HalamanPdf> {
         future: fail,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
-            return const Center(
+            return Center(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 CircularProgressIndicator(),
                 SizedBox(height: 12),
-                Text('Sedang download PDF...'),
+                Text('Sedang download PDF...'.tr),
               ]),
             );
           }
           if (snap.hasError) {
             return Center(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Text('Gagal download. Semak internet.'),
+                Text('Gagal download. Semak internet.'.tr),
                 const SizedBox(height: 12),
                 FilledButton(
                   onPressed: () => setState(() {
                     fail = ambilPdf(widget.laluan);
                   }),
-                  child: const Text('Cuba lagi'),
+                  child: Text('Cuba lagi'.tr),
                 ),
               ]),
             );
