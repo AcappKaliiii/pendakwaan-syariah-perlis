@@ -7,6 +7,7 @@ extension Terjemah on String {
 }
 
 const _inggeris = <String, String>{
+  'Memuatkan': 'Loading',
   'Log masuk': 'Log in',
   'Daftar akaun': 'Create account',
   'Emel': 'Email',

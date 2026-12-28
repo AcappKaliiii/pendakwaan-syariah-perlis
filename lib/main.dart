@@ -10,6 +10,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 import 'bahasa.dart';
 import 'data.dart';
+import 'pembuka.dart';
 import 'profil.dart';
 
 const hijau = Color(0xFF0B5D3B);
@@ -52,7 +53,7 @@ class AplikasiPendakwaan extends StatelessWidget {
               textScaler: TextScaler.linear(tetapan.saizTulisan)),
           child: anak!,
         ),
-        home: const Rangka(),
+        home: const Pembuka(),
       ),
     );
   }
