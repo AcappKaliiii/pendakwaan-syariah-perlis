@@ -346,14 +346,20 @@ class HalamanTetapan extends StatelessWidget {
             },
           ),
           const Divider(),
-          AboutListTile(
-            icon: Icon(Icons.info_outline),
-            applicationName: 'Pendakwaan Syariah'.tr,
-            applicationVersion: '1.1',
-            aboutBoxChildren: [
-              Text('Rujukan enakmen dan jenis kes jenayah syariah. Sila sahkan dengan warta terkini.'.tr),
-            ],
-            child: Text('Tentang aplikasi'.tr),
+          ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: Text('Tentang aplikasi'.tr),
+            onTap: () => showDialog<void>(
+              context: context,
+              builder: (c) => AlertDialog(
+                title: Text('Tentang aplikasi'.tr),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(c),
+                      child: Text('Tutup'.tr)),
+                ],
+              ),
+            ),
           ),
         ]),
       ),
