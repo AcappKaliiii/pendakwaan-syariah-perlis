@@ -1,5 +1,9 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import 'data.dart';
@@ -39,15 +43,60 @@ class _AplikasiPendakwaanState extends State<AplikasiPendakwaan> {
   }
 }
 
-// Semua PDF dalam folder assets/pdf.
+const pemilik = 'AcappKaliiii';
+const repo = 'pendakwaan-syariah-perlis';
+
+// Kod versi setiap PDF, supaya fail yang dikemas kini didownload semula.
+final versiPdf = <String, String>{};
+
+// Senarai PDF dibaca dari GitHub dan disimpan untuk kegunaan tanpa internet.
 Future<List<String>> muatSemuaPdf() async {
-  final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
-  return manifest
-      .listAssets()
-      .where((a) =>
-          a.startsWith('assets/pdf/') && a.toLowerCase().endsWith('.pdf'))
-      .toList()
-    ..sort();
+  final dir = await getApplicationSupportDirectory();
+  final simpanan = File('${dir.path}/senarai.json');
+  String isi;
+  try {
+    final r = await http
+        .get(Uri.https('api.github.com',
+            '/repos/$pemilik/$repo/git/trees/main', {'recursive': '1'}))
+        .timeout(const Duration(seconds: 20));
+    if (r.statusCode != 200) throw HttpException('Ralat ${r.statusCode}');
+    isi = r.body;
+    await simpanan.writeAsString(isi);
+  } catch (_) {
+    if (!await simpanan.exists()) rethrow;
+    isi = await simpanan.readAsString();
+  }
+  final senarai = <String>[];
+  for (final f in jsonDecode(isi)['tree'] as List) {
+    final p = f['path'] as String;
+    if (p.startsWith('assets/pdf/') && p.toLowerCase().endsWith('.pdf')) {
+      senarai.add(p);
+      versiPdf[p] = f['sha'] as String;
+    }
+  }
+  return senarai..sort();
+}
+
+// Download sekali sahaja; selepas itu dibuka dari telefon.
+Future<File> ambilPdf(String laluan) async {
+  final dir = await getApplicationSupportDirectory();
+  final fail = File('${dir.path}/${versiPdf[laluan]}.pdf');
+  if (await fail.exists()) return fail;
+  final url = Uri(
+    scheme: 'https',
+    host: 'raw.githubusercontent.com',
+    pathSegments: [pemilik, repo, 'main', ...laluan.split('/')],
+  );
+  final klien = http.Client();
+  try {
+    final r = await klien.send(http.Request('GET', url));
+    if (r.statusCode != 200) throw HttpException('Ralat ${r.statusCode}');
+    final sementara = File('${fail.path}.tmp');
+    await r.stream.pipe(sementara.openWrite());
+    return sementara.rename(fail.path);
+  } finally {
+    klien.close();
+  }
 }
 
 String tajukPdf(String laluan) => laluan
@@ -131,9 +180,21 @@ class _RangkaState extends State<Rangka> {
   @override
   void initState() {
     super.initState();
-    muatSemuaPdf().then((senarai) {
+    _muat();
+  }
+
+  Future<void> _muat() async {
+    try {
+      final senarai = await muatSemuaPdf();
       if (mounted) setState(() => pdf = senarai);
-    });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: const Text('Senarai PDF gagal dimuat. Semak internet.'),
+        duration: const Duration(days: 1),
+        action: SnackBarAction(label: 'Cuba lagi', onPressed: _muat),
+      ));
+    }
   }
 
   void pergi(int i) => setState(() => tab = i);
@@ -345,13 +406,7 @@ class KadPdf extends StatelessWidget {
         title: Text(tajukPdf(laluan)),
         subtitle: Text(namaNegeri(laluan)),
         trailing: const Icon(Icons.chevron_right),
-        onTap: () => buka(
-          context,
-          Scaffold(
-            appBar: AppBar(title: Text(tajukPdf(laluan))),
-            body: PdfViewer.asset(laluan),
-          ),
-        ),
+        onTap: () => buka(context, HalamanPdf(laluan)),
       ),
     ));
   }
@@ -468,5 +523,54 @@ class _CarianState extends State<Carian> {
               ),
       ),
     ]);
+  }
+}
+
+
+class HalamanPdf extends StatefulWidget {
+  const HalamanPdf(this.laluan, {super.key});
+  final String laluan;
+
+  @override
+  State<HalamanPdf> createState() => _HalamanPdfState();
+}
+
+class _HalamanPdfState extends State<HalamanPdf> {
+  late Future<File> fail = ambilPdf(widget.laluan);
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(tajukPdf(widget.laluan))),
+      body: FutureBuilder<File>(
+        future: fail,
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) {
+            return const Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 12),
+                Text('Sedang download PDF...'),
+              ]),
+            );
+          }
+          if (snap.hasError) {
+            return Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Text('Gagal download. Semak internet.'),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: () => setState(() {
+                    fail = ambilPdf(widget.laluan);
+                  }),
+                  child: const Text('Cuba lagi'),
+                ),
+              ]),
+            );
+          }
+          return PdfViewer.file(snap.data!.path);
+        },
+      ),
+    );
   }
 }

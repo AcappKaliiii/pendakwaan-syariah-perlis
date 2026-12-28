@@ -1,5 +1,9 @@
 name: Build APK
-on: [push, workflow_dispatch]
+on:
+  workflow_dispatch:
+  push:
+    paths-ignore:
+      - 'assets/pdf/**'
 concurrency:
   group: build-apk
   cancel-in-progress: true
@@ -7,13 +11,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Tambah memori dan ruang
-        run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc
-          sudo fallocate -l 8G /swapbesar
-          sudo chmod 600 /swapbesar
-          sudo mkswap /swapbesar
-          sudo swapon /swapbesar
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
@@ -26,11 +23,11 @@ jobs:
       - run: cp -r ikon/. android/app/src/main/res/
       - run: |
           sed -i 's/android:label="[^"]*"/android:label="Pendakwaan Syariah"/' android/app/src/main/AndroidManifest.xml
-          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g/' android/gradle.properties
-          printf '\norg.gradle.workers.max=1\norg.gradle.parallel=false\nkotlin.compiler.execution.strategy=in-process\n' >> android/gradle.properties
+          sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/>\n    <application/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g/' android/gradle.properties
       - run: flutter pub get
       - run: flutter build apk --release --target-platform android-arm64
-      - run: du -sh assets/pdf build/app/outputs/flutter-apk/app-release.apk
+      - run: du -h build/app/outputs/flutter-apk/app-release.apk
       - uses: actions/upload-artifact@v4
         with:
           name: apk
