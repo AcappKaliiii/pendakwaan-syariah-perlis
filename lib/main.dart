@@ -415,11 +415,7 @@ class GridNegeri extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const CircleAvatar(
-                    backgroundColor: hijau,
-                    foregroundColor: emas,
-                    child: Icon(Icons.account_balance),
-                  ),
+                  BenderaNegeri(n.folder),
                   const SizedBox(height: 8),
                   Text(n.nama.tr,
                       textAlign: TextAlign.center,
@@ -613,6 +609,33 @@ class _HalamanPdfState extends State<HalamanPdf> {
           return PdfViewer.file(snap.data!.path);
         },
       ),
+    );
+  }
+}
+
+// Bendera dari assets/bendera/<negeri>.webp, .png atau .jpg; ikon asal jika tiada.
+class BenderaNegeri extends StatelessWidget {
+  const BenderaNegeri(this.folder, {super.key});
+  final String folder;
+
+  Widget _gambar(String sambungan, Widget ganti) => Image.asset(
+        'assets/bendera/$folder.$sambungan',
+        width: 72,
+        height: 44,
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => ganti,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    const ikon = CircleAvatar(
+      backgroundColor: hijau,
+      foregroundColor: emas,
+      child: Icon(Icons.account_balance),
+    );
+    return SizedBox(
+      height: 44,
+      child: _gambar('webp', _gambar('png', _gambar('jpg', ikon))),
     );
   }
 }
