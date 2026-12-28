@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 
 import 'bahasa.dart';
 
-const _gelap = Color(0xFF17132B);
-const _ungu = Color(0xFF7B52C7);
+const _gelap = Color(0xFF06331F);
+const _hijau = Color(0xFF0B5D3B);
 
-// Halaman Selamat Datang bertema ungu dengan butang Mula.
+// Halaman Selamat Datang bertema hijau dengan butang Mula.
 class SelamatDatang extends StatefulWidget {
   const SelamatDatang({super.key, required this.tampil, required this.mula});
 
@@ -26,6 +26,8 @@ class _SelamatDatangState extends State<SelamatDatang>
         ..repeat();
   late final AnimationController masuk = AnimationController(
       vsync: this, duration: const Duration(milliseconds: 1600));
+  late final AnimationController keluar = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 900));
 
   @override
   void didUpdateWidget(SelamatDatang lama) {
@@ -37,6 +39,7 @@ class _SelamatDatangState extends State<SelamatDatang>
   void dispose() {
     alir.dispose();
     masuk.dispose();
+    keluar.dispose();
     super.dispose();
   }
 
@@ -55,6 +58,13 @@ class _SelamatDatangState extends State<SelamatDatang>
     );
   }
 
+  // Bulatan mengembang dahulu, barulah masuk ke halaman utama.
+  Future<void> _tekanMula() async {
+    if (keluar.isAnimating || keluar.isCompleted) return;
+    await keluar.forward();
+    widget.mula();
+  }
+
   @override
   Widget build(BuildContext context) {
     const tajuk = TextStyle(
@@ -64,17 +74,18 @@ class _SelamatDatangState extends State<SelamatDatang>
         fontWeight: FontWeight.w800);
     return Material(
       color: Colors.white,
-      child: Container(
+      child: Stack(fit: StackFit.expand, children: [
+        Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topRight,
             end: Alignment.bottomLeft,
             stops: [0.0, 0.3, 0.7, 1.0],
             colors: [
-              Color(0xFFF6DDF6),
+              Color(0xFFDDEFE1),
               Colors.white,
               Colors.white,
-              Color(0xFFE4E6FB),
+              Color(0xFFF6EFD3),
             ],
           ),
         ),
@@ -92,15 +103,34 @@ class _SelamatDatangState extends State<SelamatDatang>
               0.0,
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Text.rich(
+                child: AnimatedBuilder(
+                  animation: alir,
+                  builder: (context, anak) {
+                    final x = (alir.value * 2 % 1) * 4 - 2;
+                    return ShaderMask(
+                      blendMode: BlendMode.srcATop,
+                      shaderCallback: (kotak) => LinearGradient(
+                        begin: Alignment(x - 0.6, -0.3),
+                        end: Alignment(x + 0.6, 0.3),
+                        colors: const [
+                          Color(0x00FFFFFF),
+                          Color(0xCCF3D36B),
+                          Color(0x00FFFFFF),
+                        ],
+                      ).createShader(kotak),
+                      child: anak,
+                    );
+                  },
+                  child: Text.rich(
                   TextSpan(children: [
                     TextSpan(text: '${'Selamat'.tr} '),
                     TextSpan(
                         text: 'Datang'.tr,
-                        style: const TextStyle(color: _ungu)),
+                        style: const TextStyle(color: _hijau)),
                   ]),
                   textAlign: TextAlign.center,
                   style: tajuk,
+                ),
                 ),
               ),
             ),
@@ -122,17 +152,34 @@ class _SelamatDatangState extends State<SelamatDatang>
               0.4,
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 40),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 54,
+                child: AnimatedBuilder(
+                  animation: alir,
+                  builder: (context, anak) {
+                    final denyut = (sin(alir.value * 8 * pi) + 1) / 2;
+                    return Container(
+                      width: double.infinity,
+                      height: 54,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(30),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFFD4AF37)
+                                .withValues(alpha: 0.25 + denyut * 0.3),
+                            blurRadius: 12 + denyut * 18,
+                            spreadRadius: denyut * 3,
+                          ),
+                        ],
+                      ),
+                      child: anak,
+                    );
+                  },
                   child: FilledButton(
                     style: FilledButton.styleFrom(
                       backgroundColor: Colors.white,
                       foregroundColor: _gelap,
-                      shadowColor: _ungu,
-                      elevation: 6,
+                      side: const BorderSide(color: Color(0xFFD4AF37)),
                     ),
-                    onPressed: widget.mula,
+                    onPressed: _tekanMula,
                     child: Text('Mula'.tr,
                         style: const TextStyle(
                             fontSize: 17, fontWeight: FontWeight.w600)),
@@ -143,12 +190,41 @@ class _SelamatDatangState extends State<SelamatDatang>
             const SizedBox(height: 32),
           ]),
         ),
-      ),
+        ),
+        IgnorePointer(
+          child: CustomPaint(painter: _Kembang(keluar)),
+        ),
+      ]),
     );
   }
 }
 
-// Bentuk lembut berwarna ungu, biru dan merah jambu yang sentiasa berubah.
+class _Kembang extends CustomPainter {
+  _Kembang(this.a) : super(repaint: a);
+  final Animation<double> a;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (a.value == 0) return;
+    final v = Curves.easeInOutCubic.transform(a.value);
+    final pusat = Offset(size.width / 2, size.height - 90);
+    final penuh = size.height * 1.3;
+    canvas.drawCircle(pusat, penuh * v, Paint()..color = _hijau);
+    canvas.drawCircle(
+      pusat,
+      penuh * v,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 8
+        ..color = const Color(0xFFD4AF37),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Kembang lama) => false;
+}
+
+// Bentuk lembut berwarna hijau dan emas yang sentiasa berubah.
 class _Bentuk extends CustomPainter {
   _Bentuk(this.alir) : super(repaint: alir);
   final Animation<double> alir;
@@ -180,13 +256,13 @@ class _Bentuk extends CustomPainter {
     final c = size.center(Offset(0, sin(t) * 10));
 
     _tompok(canvas, c + Offset(-j * 0.45, -j * 0.25 + cos(t) * 12), j * 0.7, 0,
-        const Color(0xAAE59BE8), 28);
+        const Color(0xAA8FD3A8), 28);
     _tompok(canvas, c + Offset(j * 0.25 + sin(t) * 16, -j * 0.35), j * 0.65,
-        2.0, const Color(0xAA9FD0F5), 26);
+        2.0, const Color(0xAAE9D27A), 26);
     _tompok(canvas, c + Offset(sin(t + 1) * 10, j * 0.25), j * 0.85, 4.0,
-        const Color(0xBB9B7BEA), 24);
+        const Color(0xBB2E8B62), 24);
     _tompok(canvas, c + Offset(size.width * 0.52, sin(t + 2) * 20), j * 0.45,
-        1.0, const Color(0x889DB4F7), 22);
+        1.0, const Color(0x88D4AF37), 22);
 
     // Garisan melengkung seperti bibir mangkuk kaca.
     final bibir = Path()
@@ -199,9 +275,53 @@ class _Bentuk extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 7
         ..strokeCap = StrokeCap.round
-        ..color = const Color(0xCC8C66D9)
+        ..color = const Color(0xCC0B5D3B)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
     );
+
+    // Dua cincin cahaya emas berpusing bertentangan arah.
+    for (var i = 0; i < 2; i++) {
+      final kotak = Rect.fromCircle(center: c, radius: j * (1.25 + i * 0.22));
+      final pusing = t * (i == 0 ? 1 : -1);
+      canvas.drawArc(
+        kotak,
+        0,
+        2 * pi,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5 - i
+          ..shader = SweepGradient(
+            transform: GradientRotation(pusing),
+            colors: const [
+              Color(0x00D4AF37),
+              Color(0xFFD4AF37),
+              Color(0x00D4AF37),
+              Color(0x000B5D3B),
+              Color(0x990B5D3B),
+              Color(0x000B5D3B),
+            ],
+          ).createShader(kotak),
+      );
+    }
+
+    // Partikel emas yang mengorbit dan berkelip.
+    for (var i = 0; i < 26; i++) {
+      final sudut = i * 2.4 + t * (i.isEven ? 1 : -1);
+      final jarak = j * (0.9 + (i * 7 % 11) / 14);
+      final titik = c + Offset(cos(sudut) * jarak, sin(sudut) * jarak * 0.85);
+      final kelip = (sin(t * 3 + i * 1.7) + 1) / 2;
+      final r = 1.5 + (i % 3) + kelip * 1.5;
+      final warna = const Color(0xFFD4AF37).withValues(alpha: 0.3 + kelip * 0.7);
+      canvas.drawCircle(titik, r, Paint()..color = warna);
+      if (i % 5 == 0) {
+        final garis = Paint()
+          ..color = warna
+          ..strokeWidth = 1;
+        canvas.drawLine(titik - Offset(r * 3, 0), titik + Offset(r * 3, 0), garis);
+        canvas.drawLine(titik - Offset(0, r * 3), titik + Offset(0, r * 3), garis);
+      }
+    }
   }
 
   @override
