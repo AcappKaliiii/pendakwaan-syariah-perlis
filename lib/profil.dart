@@ -1,0 +1,273 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+
+import 'bahasa.dart';
+import 'main.dart';
+
+// Tetapan dan rekod download, disimpan dalam telefon.
+class Tetapan extends ChangeNotifier {
+  bool gelap = false;
+  double saizTulisan = 1.0;
+  String nama = '';
+  String jawatan = '';
+  String bahasa = 'ms';
+  // laluan PDF -> kod versi fail
+  Map<String, String> download = {};
+
+  Future<File> _fail() async {
+    final dir = await getApplicationSupportDirectory();
+    return File('${dir.path}/tetapan.json');
+  }
+
+  Future<void> muat() async {
+    try {
+      final f = await _fail();
+      if (!await f.exists()) return;
+      final d = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
+      gelap = d['gelap'] as bool? ?? false;
+      saizTulisan = (d['saiz'] as num? ?? 1).toDouble();
+      nama = d['nama'] as String? ?? '';
+      jawatan = d['jawatan'] as String? ?? '';
+      bahasa = d['bahasa'] as String? ?? 'ms';
+      download = Map<String, String>.from(d['download'] as Map? ?? {});
+    } catch (_) {
+      // Fail rosak: guna tetapan asal.
+    }
+  }
+
+  Future<void> simpan() async {
+    notifyListeners();
+    final f = await _fail();
+    await f.writeAsString(jsonEncode({
+      'gelap': gelap,
+      'saiz': saizTulisan,
+      'nama': nama,
+      'jawatan': jawatan,
+      'bahasa': bahasa,
+      'download': download,
+    }));
+  }
+
+  Future<void> rekod(String laluan, String versi) async {
+    download[laluan] = versi;
+    await simpan();
+  }
+
+  Future<void> padam(String laluan) async {
+    final dir = await getApplicationSupportDirectory();
+    final f = File('${dir.path}/${download[laluan]}.pdf');
+    if (await f.exists()) await f.delete();
+    download.remove(laluan);
+    await simpan();
+  }
+
+  Future<void> padamSemua() async {
+    for (final laluan in download.keys.toList()) {
+      await padam(laluan);
+    }
+  }
+}
+
+final tetapan = Tetapan();
+
+Future<bool> sahkan(BuildContext context, String soalan) async {
+  final jawapan = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      content: Text(soalan),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: Text('Batal'.tr)),
+        FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: Text('Ya'.tr)),
+      ],
+    ),
+  );
+  return jawapan ?? false;
+}
+
+class Profil extends StatelessWidget {
+  const Profil({super.key});
+
+  Future<void> _sunting(BuildContext context) async {
+    var nama = tetapan.nama;
+    var jawatan = tetapan.jawatan;
+    final simpan = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Sunting profil'.tr),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextFormField(
+              initialValue: nama,
+              decoration: InputDecoration(labelText: 'Nama'.tr),
+              onChanged: (v) => nama = v.trim(),
+            ),
+            TextFormField(
+              initialValue: jawatan,
+              decoration: InputDecoration(labelText: 'Jawatan'.tr),
+              onChanged: (v) => jawatan = v.trim(),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text('Batal'.tr)),
+          FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: Text('Simpan'.tr)),
+        ],
+      ),
+    );
+    if (simpan == true) {
+      tetapan.nama = nama;
+      tetapan.jawatan = jawatan;
+      await tetapan.simpan();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: tetapan,
+      builder: (context, _) {
+        final senarai = tetapan.download.keys.toList().reversed.toList();
+        return ListView(
+          padding: const EdgeInsets.all(12),
+          children: [
+            Card(
+              child: ListTile(
+                contentPadding: const EdgeInsets.all(16),
+                leading: const CircleAvatar(
+                  radius: 28,
+                  backgroundColor: hijau,
+                  foregroundColor: emas,
+                  child: Icon(Icons.person, size: 32),
+                ),
+                title: Text(
+                    tetapan.nama.isEmpty ? 'Nama anda'.tr : tetapan.nama,
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                subtitle: Text(
+                    tetapan.jawatan.isEmpty ? 'Jawatan'.tr : tetapan.jawatan),
+                trailing: const Icon(Icons.edit),
+                onTap: () => _sunting(context),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+              child: Text('Download PDF (${senarai.length})',
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.bold)),
+            ),
+            if (senarai.isEmpty)
+              Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('PDF yang anda buka akan muncul di sini.'.tr,
+                    textAlign: TextAlign.center),
+              ),
+            for (final p in senarai)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.picture_as_pdf, color: Colors.red),
+                  title: Text(tajukPdf(p)),
+                  subtitle: Text(namaNegeri(p).tr),
+                  trailing: IconButton(
+                    tooltip: 'Padam'.tr,
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () async {
+                      if (await sahkan(context, 'Padam PDF ini dari telefon?'.tr)) {
+                        await tetapan.padam(p);
+                      }
+                    },
+                  ),
+                  onTap: () => buka(context, HalamanPdf(p)),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class HalamanTetapan extends StatelessWidget {
+  const HalamanTetapan({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: tetapan,
+      builder: (context, _) => Scaffold(
+      appBar: AppBar(title: Text('Tetapan'.tr)),
+      body: ListView(children: [
+          ListTile(
+            leading: const Icon(Icons.language),
+            title: Text('Bahasa'.tr),
+            trailing: DropdownButton<String>(
+              value: tetapan.bahasa,
+              items: const [
+                DropdownMenuItem(value: 'ms', child: Text('Bahasa Melayu')),
+                DropdownMenuItem(value: 'en', child: Text('English')),
+              ],
+              onChanged: (v) {
+                tetapan.bahasa = v!;
+                tetapan.simpan();
+              },
+            ),
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.dark_mode),
+            title: Text('Mod gelap'.tr),
+            value: tetapan.gelap,
+            onChanged: (v) {
+              tetapan.gelap = v;
+              tetapan.simpan();
+            },
+          ),
+          ListTile(
+            leading: Icon(Icons.format_size),
+            title: Text('Saiz tulisan'.tr),
+          ),
+          Slider(
+            min: 0.85,
+            max: 1.3,
+            divisions: 3,
+            value: tetapan.saizTulisan.clamp(0.85, 1.3),
+            label: '${(tetapan.saizTulisan * 100).round()}%',
+            onChanged: (v) {
+              tetapan.saizTulisan = v;
+              tetapan.simpan();
+            },
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.delete_sweep),
+            title: Text('Padam semua PDF yang didownload'.tr),
+            subtitle: Text('${tetapan.download.length} ${'fail'.tr}'),
+            onTap: () async {
+              if (await sahkan(context, 'Padam semua PDF dari telefon?'.tr)) {
+                await tetapan.padamSemua();
+              }
+            },
+          ),
+          const Divider(),
+          AboutListTile(
+            icon: Icon(Icons.info_outline),
+            applicationName: 'Pendakwaan Syariah'.tr,
+            applicationVersion: '1.1',
+            aboutBoxChildren: [
+              Text('Rujukan enakmen dan jenis kes jenayah syariah. Sila sahkan dengan warta terkini.'.tr),
+            ],
+            child: Text('Tentang aplikasi'.tr),
+          ),
+        ]),
+      ),
+    );
+  }
+}
