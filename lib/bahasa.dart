@@ -7,6 +7,16 @@ extension Terjemah on String {
 }
 
 const _inggeris = <String, String>{
+  'Selamat Kembali': 'Welcome Back',
+  'Sambung dari tempat anda berhenti.': 'Pick up where you left off.',
+  'Cipta Akaun Baharu': 'Create a New Account',
+  'Daftar untuk simpan senarai download anda.': 'Sign up to save your download list.',
+  'Nama penuh': 'Full name',
+  'Sahkan kata laluan': 'Confirm password',
+  'Kata laluan tidak sepadan.': 'Passwords do not match.',
+  'Isi semua ruangan.': 'Fill in all fields.',
+  'atau teruskan dengan': 'or continue with',
+  'Kembali': 'Back',
   'Selamat': 'Welcome',
   'Datang': 'Aboard',
   'Aplikasi Pendakwaan Syariah Negeri Perlis':
