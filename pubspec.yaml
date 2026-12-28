@@ -10,6 +10,9 @@ dependencies:
   flutter:
     sdk: flutter
   pdfrx: ^2.4.0
+  firebase_core: ^4.0.0
+  firebase_auth: ^6.0.0
+  cloud_firestore: ^6.0.0
   http: ^1.2.0
   path_provider: ^2.1.0
 

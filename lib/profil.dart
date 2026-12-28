@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'akaun.dart';
 import 'bahasa.dart';
 import 'main.dart';
 
@@ -16,6 +20,54 @@ class Tetapan extends ChangeNotifier {
   String bahasa = 'ms';
   // laluan PDF -> kod versi fail
   Map<String, String> download = {};
+
+  // Akaun yang memiliki data di atas ('' = belum log masuk).
+  String pemilikData = '';
+  String emel = '';
+  bool selaras = false;
+
+  DocumentReference<Map<String, dynamic>> _dokumen(String uid) =>
+      FirebaseFirestore.instance.collection('users').doc(uid);
+
+  // Dipanggil setiap kali pengguna log masuk atau log keluar.
+  Future<void> tukarPengguna(User? u) async {
+    selaras = false;
+    emel = u?.email ?? '';
+    if (u == null) {
+      if (pemilikData.isNotEmpty) {
+        pemilikData = '';
+        nama = '';
+        jawatan = '';
+        download = {};
+      }
+      await simpan();
+      return;
+    }
+    notifyListeners();
+    try {
+      final d = (await _dokumen(u.uid).get()).data();
+      if (FirebaseAuth.instance.currentUser?.uid != u.uid) return;
+      final sama = pemilikData == u.uid;
+      if (!sama && pemilikData.isNotEmpty) {
+        nama = '';
+        jawatan = '';
+        download = {};
+      }
+      if (d != null) {
+        final awan = Map<String, String>.from(d['download'] as Map? ?? {});
+        download = sama ? awan : {...download, ...awan};
+        nama = d['nama'] as String? ?? nama;
+        jawatan = d['jawatan'] as String? ?? jawatan;
+      }
+      if (nama.isEmpty) nama = u.displayName ?? '';
+      pemilikData = u.uid;
+      selaras = true;
+      await simpan(awan: true);
+    } catch (_) {
+      // Tiada internet atau pangkalan data belum sedia: guna data telefon.
+      notifyListeners();
+    }
+  }
 
   Future<File> _fail() async {
     final dir = await getApplicationSupportDirectory();
@@ -32,14 +84,24 @@ class Tetapan extends ChangeNotifier {
       nama = d['nama'] as String? ?? '';
       jawatan = d['jawatan'] as String? ?? '';
       bahasa = d['bahasa'] as String? ?? 'ms';
+      pemilikData = d['pemilik'] as String? ?? '';
       download = Map<String, String>.from(d['download'] as Map? ?? {});
     } catch (_) {
       // Fail rosak: guna tetapan asal.
     }
   }
 
-  Future<void> simpan() async {
+  Future<void> simpan({bool awan = false}) async {
     notifyListeners();
+    final u = FirebaseAuth.instance.currentUser;
+    if (awan && selaras && u != null) {
+      // Tidak ditunggu: Firestore menghantar sendiri bila ada internet.
+      unawaited(_dokumen(u.uid).set({
+        'nama': nama,
+        'jawatan': jawatan,
+        'download': download,
+      }).catchError((_) {}));
+    }
     final f = await _fail();
     await f.writeAsString(jsonEncode({
       'gelap': gelap,
@@ -47,13 +109,15 @@ class Tetapan extends ChangeNotifier {
       'nama': nama,
       'jawatan': jawatan,
       'bahasa': bahasa,
+      'pemilik': pemilikData,
       'download': download,
     }));
   }
 
   Future<void> rekod(String laluan, String versi) async {
+    if (download[laluan] == versi) return;
     download[laluan] = versi;
-    await simpan();
+    await simpan(awan: true);
   }
 
   Future<void> padam(String laluan) async {
@@ -61,7 +125,7 @@ class Tetapan extends ChangeNotifier {
     final f = File('${dir.path}/${download[laluan]}.pdf');
     if (await f.exists()) await f.delete();
     download.remove(laluan);
-    await simpan();
+    await simpan(awan: true);
   }
 
   Future<void> padamSemua() async {
@@ -128,7 +192,7 @@ class Profil extends StatelessWidget {
     if (simpan == true) {
       tetapan.nama = nama;
       tetapan.jawatan = jawatan;
-      await tetapan.simpan();
+      await tetapan.simpan(awan: true);
     }
   }
 
@@ -141,6 +205,31 @@ class Profil extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.all(12),
           children: [
+            if (tetapan.emel.isEmpty)
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.login),
+                  title: Text('Log masuk atau daftar'.tr),
+                  subtitle: Text('Simpan senarai download dalam akaun anda'.tr),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => buka(context, const HalamanLogMasuk()),
+                ),
+              )
+            else
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.verified_user),
+                  title: Text(tetapan.emel),
+                  trailing: TextButton(
+                    onPressed: () async {
+                      if (await sahkan(context, 'Log keluar?'.tr)) {
+                        await FirebaseAuth.instance.signOut();
+                      }
+                    },
+                    child: Text('Log keluar'.tr),
+                  ),
+                ),
+              ),
             Card(
               child: ListTile(
                 contentPadding: const EdgeInsets.all(16),

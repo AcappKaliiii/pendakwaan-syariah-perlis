@@ -19,7 +19,14 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - run: flutter create --platforms=android .
+      - name: Kunci tandatangan
+        env:
+          KUNCI: ${{ secrets.KUNCI }}
+        run: |
+          test -n "$KUNCI" || { echo "Secret KUNCI belum dimasukkan"; exit 1; }
+          mkdir -p "$HOME/.android"
+          echo "$KUNCI" | base64 -d > "$HOME/.android/debug.keystore"
+      - run: flutter create --org my.pendakwaanperlis --platforms=android .
       - run: cp -r ikon/. android/app/src/main/res/
       - run: |
           sed -i 's/android:label="[^"]*"/android:label="Pendakwaan Syariah"/' android/app/src/main/AndroidManifest.xml

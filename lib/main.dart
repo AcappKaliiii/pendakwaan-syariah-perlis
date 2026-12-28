@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -16,7 +18,16 @@ const emas = Color(0xFFD4AF37);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    options: const FirebaseOptions(
+      apiKey: 'AIzaSyBNHxacBG1f4WmCQQD9CPE0Kj-reRp_Oxg',
+      appId: '1:894345623796:android:a7cda7bec947b7f89d86a1',
+      messagingSenderId: '894345623796',
+      projectId: 'pendakwaan-syariah-perlis',
+    ),
+  );
   await tetapan.muat();
+  FirebaseAuth.instance.authStateChanges().listen(tetapan.tukarPengguna);
   runApp(const AplikasiPendakwaan());
 }
 
