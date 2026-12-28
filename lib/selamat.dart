@@ -4,7 +4,10 @@ import 'package:flutter/material.dart';
 
 import 'bahasa.dart';
 
-// Halaman Selamat Datang dengan butang Mula.
+const _gelap = Color(0xFF17132B);
+const _ungu = Color(0xFF7B52C7);
+
+// Halaman Selamat Datang bertema ungu dengan butang Mula.
 class SelamatDatang extends StatefulWidget {
   const SelamatDatang({super.key, required this.tampil, required this.mula});
 
@@ -19,10 +22,10 @@ class SelamatDatang extends StatefulWidget {
 class _SelamatDatangState extends State<SelamatDatang>
     with TickerProviderStateMixin {
   late final AnimationController alir =
-      AnimationController(vsync: this, duration: const Duration(seconds: 8))
+      AnimationController(vsync: this, duration: const Duration(seconds: 6))
         ..repeat();
   late final AnimationController masuk = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1800));
+      vsync: this, duration: const Duration(milliseconds: 1600));
 
   @override
   void didUpdateWidget(SelamatDatang lama) {
@@ -41,12 +44,12 @@ class _SelamatDatangState extends State<SelamatDatang>
   Widget _naik(double mula, Widget anak) {
     final a = CurvedAnimation(
         parent: masuk,
-        curve: Interval(mula, mula + 0.4, curve: Curves.easeOutCubic));
+        curve: Interval(mula, mula + 0.5, curve: Curves.easeOutCubic));
     return FadeTransition(
       opacity: a,
       child: SlideTransition(
         position:
-            Tween(begin: const Offset(0, 0.5), end: Offset.zero).animate(a),
+            Tween(begin: const Offset(0, 0.4), end: Offset.zero).animate(a),
         child: anak,
       ),
     );
@@ -54,130 +57,153 @@ class _SelamatDatangState extends State<SelamatDatang>
 
   @override
   Widget build(BuildContext context) {
-    const gelap = Color(0xFF1F1F1F);
+    const tajuk = TextStyle(
+        color: _gelap,
+        fontSize: 28,
+        height: 1.25,
+        fontWeight: FontWeight.w800);
     return Material(
-      child: CustomPaint(
-        painter: _Corak(alir),
+      color: Colors.white,
+      child: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            stops: [0.0, 0.3, 0.7, 1.0],
+            colors: [
+              Color(0xFFF6DDF6),
+              Colors.white,
+              Colors.white,
+              Color(0xFFE4E6FB),
+            ],
+          ),
+        ),
         child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(32),
-              child: Column(children: [
-                _naik(0.0, AnimatedBuilder(
-                  animation: alir,
-                  builder: (context, anak) => Transform.translate(
-                    offset: Offset(0, sin(alir.value * 4 * pi) * 8),
-                    child: anak,
-                  ),
-                  child: Container(
-                  width: 160,
-                  height: 160,
-                  padding: const EdgeInsets.all(16),
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Image.asset('assets/logo/logo_perlis.png'),
-                  ),
-                )),
-                const SizedBox(height: 32),
-                _naik(0.15, Text('Selamat Datang'.tr,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        color: gelap,
-                        fontSize: 34,
-                        fontWeight: FontWeight.bold))),
-                const SizedBox(height: 10),
-                _naik(0.3, Text('APLIKASI RUJUKAN PENDAKWAAN SYARIAH NEGERI PERLIS'.tr,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.black54))),
-                const SizedBox(height: 48),
-                _naik(0.45, SizedBox(
-                  width: 240,
-                  height: 52,
+          child: Column(children: [
+            Expanded(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  size: Size.infinite,
+                  painter: _Bentuk(alir),
+                ),
+              ),
+            ),
+            _naik(
+              0.0,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: '${'Selamat'.tr} '),
+                    TextSpan(
+                        text: 'Datang'.tr,
+                        style: const TextStyle(color: _ungu)),
+                  ]),
+                  textAlign: TextAlign.center,
+                  style: tajuk,
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            _naik(
+              0.2,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 32),
+                child: Text(
+                  'Aplikasi Pendakwaan Syariah Negeri Perlis'.tr,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      color: Colors.black45, fontSize: 16, height: 1.5),
+                ),
+              ),
+            ),
+            const SizedBox(height: 36),
+            _naik(
+              0.4,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 40),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 54,
                   child: FilledButton(
                     style: FilledButton.styleFrom(
                       backgroundColor: Colors.white,
-                      foregroundColor: gelap,
-                      elevation: 3,
+                      foregroundColor: _gelap,
+                      shadowColor: _ungu,
+                      elevation: 6,
                     ),
                     onPressed: widget.mula,
                     child: Text('Mula'.tr,
-                        style: const TextStyle(fontSize: 18)),
+                        style: const TextStyle(
+                            fontSize: 17, fontWeight: FontWeight.w600)),
                   ),
-                )),
-                const SizedBox(height: 20),
-                const Text('v1.2', style: TextStyle(color: Colors.black45)),
-              ]),
+                ),
+              ),
             ),
-          ),
+            const SizedBox(height: 32),
+          ]),
         ),
       ),
     );
   }
 }
 
-// Latar kuning lembut dengan corak bentuk berlian.
-class _Corak extends CustomPainter {
-  _Corak(this.alir) : super(repaint: alir);
+// Bentuk lembut berwarna ungu, biru dan merah jambu yang sentiasa berubah.
+class _Bentuk extends CustomPainter {
+  _Bentuk(this.alir) : super(repaint: alir);
   final Animation<double> alir;
 
-  void _gelombang(Canvas canvas, Size size, double aras, double tinggi,
-      double fasa, Color warna) {
+  void _tompok(Canvas canvas, Offset pusat, double jejari, double fasa,
+      Color warna, double kabur) {
     final t = alir.value * 2 * pi + fasa;
-    final laluan = Path()..moveTo(-40, -40);
-    for (var x = -40.0; x <= size.width + 40; x += 12) {
-      final y = size.height * aras +
-          sin(x / size.width * 2 * pi + t) * tinggi +
-          sin(x / size.width * 4 * pi - t * 2) * tinggi * 0.35;
-      laluan.lineTo(x, y);
+    final laluan = Path();
+    for (var i = 0; i <= 60; i++) {
+      final a = i / 60 * 2 * pi;
+      final r = jejari * (1 + 0.10 * sin(3 * a + t) + 0.07 * sin(2 * a - t));
+      final titik = pusat + Offset(cos(a) * r, sin(a) * r * 0.9);
+      i == 0
+          ? laluan.moveTo(titik.dx, titik.dy)
+          : laluan.lineTo(titik.dx, titik.dy);
     }
-    laluan
-      ..lineTo(size.width + 40, -40)
-      ..close();
     canvas.drawPath(
-      laluan,
+      laluan..close(),
       Paint()
         ..color = warna
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, kabur),
     );
   }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final kawasan = Offset.zero & size;
-    canvas.drawRect(
-      kawasan,
+    final t = alir.value * 2 * pi;
+    final j = min(size.width, size.height) * 0.34;
+    final c = size.center(Offset(0, sin(t) * 10));
+
+    _tompok(canvas, c + Offset(-j * 0.45, -j * 0.25 + cos(t) * 12), j * 0.7, 0,
+        const Color(0xAAE59BE8), 28);
+    _tompok(canvas, c + Offset(j * 0.25 + sin(t) * 16, -j * 0.35), j * 0.65,
+        2.0, const Color(0xAA9FD0F5), 26);
+    _tompok(canvas, c + Offset(sin(t + 1) * 10, j * 0.25), j * 0.85, 4.0,
+        const Color(0xBB9B7BEA), 24);
+    _tompok(canvas, c + Offset(size.width * 0.52, sin(t + 2) * 20), j * 0.45,
+        1.0, const Color(0x889DB4F7), 22);
+
+    // Garisan melengkung seperti bibir mangkuk kaca.
+    final bibir = Path()
+      ..moveTo(c.dx - j * 1.05, c.dy - j * 0.05)
+      ..quadraticBezierTo(c.dx, c.dy + j * (0.55 + 0.12 * sin(t)),
+          c.dx + j * 1.05, c.dy - j * 0.05);
+    canvas.drawPath(
+      bibir,
       Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-          colors: [Color(0xFFF6B93B), Color(0xFFFCE9A8), Color(0xFFF4F7F2)],
-        ).createShader(kawasan),
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 7
+        ..strokeCap = StrokeCap.round
+        ..color = const Color(0xCC8C66D9)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
     );
-    final cat = Paint()..color = Colors.white.withValues(alpha: 0.18);
-    const s = 90.0;
-    for (var baris = 0; baris * s < size.height + s; baris++) {
-      for (var lajur = 0; lajur * s < size.width + s; lajur++) {
-        if ((baris * 3 + lajur * 5) % 4 != 0) continue;
-        final x = lajur * s;
-        final y = baris * s;
-        canvas.drawPath(
-          Path()
-            ..moveTo(x, y - s * 0.7)
-            ..lineTo(x + s * 0.7, y)
-            ..lineTo(x, y + s * 0.7)
-            ..lineTo(x - s * 0.7, y)
-            ..close(),
-          cat,
-        );
-      }
-    }
-    _gelombang(canvas, size, 0.27, 34, 0, const Color(0x550B5D3B));
-    _gelombang(canvas, size, 0.21, 28, 2.1, const Color(0x66D4AF37));
-    _gelombang(canvas, size, 0.14, 22, 4.2, const Color(0x777BC47F));
   }
 
   @override
-  bool shouldRepaint(_Corak lama) => false;
+  bool shouldRepaint(_Bentuk lama) => false;
 }
