@@ -10,6 +10,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 import 'bahasa.dart';
 import 'data.dart';
+import 'kilau.dart';
 import 'latar.dart';
 import 'pembuka.dart';
 import 'profil.dart';
@@ -326,17 +327,7 @@ class Utama extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [hijau, hijauGelap],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: emas, width: 1.5),
-          ),
+        KadBerkilau(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
