@@ -389,16 +389,6 @@ class _HalamanLogMasukState extends State<HalamanLogMasuk>
                   ),
                   Align(alignment: Alignment.bottomLeft, child: _kepala()),
                   Align(
-                    alignment: Alignment.topRight,
-                    child: SafeArea(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 6, right: 20),
-                        child: Image.asset('assets/logo/logo_perlis.png',
-                            height: 44),
-                      ),
-                    ),
-                  ),
-                  Align(
                     alignment: Alignment.topLeft,
                     child: SafeArea(
                       child: TextButton.icon(
