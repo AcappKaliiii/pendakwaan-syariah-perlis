@@ -7,6 +7,9 @@ extension Terjemah on String {
 }
 
 const _inggeris = <String, String>{
+  'Gambar terlalu besar. Pilih gambar lain.': 'Image is too large. Choose another.',
+  'Pilih dari galeri': 'Choose from gallery',
+  'Buang gambar': 'Remove photo',
   'Umur': 'Age',
   'Bio': 'Bio',
   'Versi': 'Version',

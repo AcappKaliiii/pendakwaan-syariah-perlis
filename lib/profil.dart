@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'akaun.dart';
@@ -20,6 +22,22 @@ class Tetapan extends ChangeNotifier {
   String jawatan = '';
   // Maklumat tambahan profil: umur dan bio.
   Map<String, String> info = {};
+
+  // Gambar profil (teks base64 dalam info['gambar']).
+  String? _teksGambar;
+  Uint8List? _baitGambar;
+  Uint8List? get gambar {
+    final teks = info['gambar'];
+    if (teks != _teksGambar) {
+      _teksGambar = teks;
+      try {
+        _baitGambar = teks == null ? null : base64Decode(teks);
+      } on FormatException {
+        _baitGambar = null;
+      }
+    }
+    return _baitGambar;
+  }
   String bahasa = 'ms';
   // laluan PDF -> kod versi fail
   Map<String, String> download = {};
@@ -220,8 +238,59 @@ class Profil extends StatelessWidget {
       tetapan.nama = nama;
       tetapan.jawatan = jawatan;
       info.removeWhere(
-          (k, v) => v.isEmpty || (k != 'umur' && k != 'bio'));
+          (k, v) => v.isEmpty || (k != 'umur' && k != 'bio' && k != 'gambar'));
       tetapan.info = info;
+      await tetapan.simpan(awan: true);
+    }
+  }
+
+  Future<void> _pilihGambar(BuildContext context) async {
+    final mesej = ScaffoldMessenger.of(context);
+    try {
+      // Dikecilkan supaya ringan dan muat disimpan dalam akaun.
+      final fail = await ImagePicker().pickImage(
+          source: ImageSource.gallery,
+          maxWidth: 256,
+          maxHeight: 256,
+          imageQuality: 70);
+      if (fail == null) return;
+      final bait = await fail.readAsBytes();
+      if (bait.length > 500000) {
+        mesej.showSnackBar(SnackBar(
+            content: Text('Gambar terlalu besar. Pilih gambar lain.'.tr)));
+        return;
+      }
+      tetapan.info = {...tetapan.info, 'gambar': base64Encode(bait)};
+      await tetapan.simpan(awan: true);
+    } catch (_) {
+      mesej.showSnackBar(
+          SnackBar(content: Text('Gagal. Sila cuba lagi.'.tr)));
+    }
+  }
+
+  Future<void> _tukarGambar(BuildContext context) async {
+    if (tetapan.gambar == null) return _pilihGambar(context);
+    final pilihan = await showModalBottomSheet<String>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.photo_library),
+            title: Text('Pilih dari galeri'.tr),
+            onTap: () => Navigator.pop(c, 'pilih'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.delete_outline),
+            title: Text('Buang gambar'.tr),
+            onTap: () => Navigator.pop(c, 'buang'),
+          ),
+        ]),
+      ),
+    );
+    if (!context.mounted) return;
+    if (pilihan == 'pilih') await _pilihGambar(context);
+    if (pilihan == 'buang') {
+      tetapan.info = {...tetapan.info}..remove('gambar');
       await tetapan.simpan(awan: true);
     }
   }
@@ -231,6 +300,7 @@ class Profil extends StatelessWidget {
     return ListenableBuilder(
       listenable: tetapan,
       builder: (context, _) {
+        final gambar = tetapan.gambar;
         final senarai = tetapan.download.keys.toList().reversed.toList();
         return ListView(
           padding: const EdgeInsets.all(12),
@@ -263,11 +333,30 @@ class Profil extends StatelessWidget {
             Card(
               child: ListTile(
                 contentPadding: const EdgeInsets.all(16),
-                leading: const CircleAvatar(
-                  radius: 28,
-                  backgroundColor: hijau,
-                  foregroundColor: emas,
-                  child: Icon(Icons.person, size: 32),
+                leading: GestureDetector(
+                  onTap: () => _tukarGambar(context),
+                  child: Stack(clipBehavior: Clip.none, children: [
+                    CircleAvatar(
+                      radius: 28,
+                      backgroundColor: hijau,
+                      foregroundColor: emas,
+                      backgroundImage:
+                          gambar == null ? null : MemoryImage(gambar),
+                      child: gambar == null
+                          ? const Icon(Icons.person, size: 32)
+                          : null,
+                    ),
+                    const Positioned(
+                      right: -4,
+                      bottom: -4,
+                      child: CircleAvatar(
+                        radius: 11,
+                        backgroundColor: emas,
+                        child: Icon(Icons.photo_camera,
+                            size: 13, color: Colors.white),
+                      ),
+                    ),
+                  ]),
                 ),
                 title: Text(
                     tetapan.nama.isEmpty ? 'Nama anda'.tr : tetapan.nama,
@@ -278,7 +367,7 @@ class Profil extends StatelessWidget {
                 onTap: () => _sunting(context),
               ),
             ),
-            if (tetapan.info.isNotEmpty)
+            if (tetapan.info['bio'] != null || tetapan.info['umur'] != null)
               Card(
                 child: Column(children: [
                   for (final (kunci, label, ikon) in const [
