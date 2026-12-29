@@ -350,10 +350,10 @@ class Utama extends StatelessWidget {
                     width: 80, height: 80),
               ),
               SizedBox(height: 12),
-              Text('Pendakwaan Syariah'.tr,
+              Text('Jabatan Pendakwaan Syariah'.tr,
                   style: TextStyle(
                       color: Colors.white,
-                      fontSize: 24,
+                      fontSize: 22,
                       fontWeight: FontWeight.bold)),
               Text('Negeri Perlis'.tr,
                   style: TextStyle(color: emas, fontSize: 18)),
