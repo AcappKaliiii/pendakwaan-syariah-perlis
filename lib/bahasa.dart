@@ -7,6 +7,8 @@ extension Terjemah on String {
 }
 
 const _inggeris = <String, String>{
+  'Umur': 'Age',
+  'Bio': 'Bio',
   'Versi': 'Version',
   'Selamat Kembali': 'Welcome Back',
   'Sambung dari tempat anda berhenti.': 'Pick up where you left off.',

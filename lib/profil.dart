@@ -18,6 +18,8 @@ class Tetapan extends ChangeNotifier {
   double saizTulisan = 1.0;
   String nama = '';
   String jawatan = '';
+  // Maklumat tambahan profil: umur dan bio.
+  Map<String, String> info = {};
   String bahasa = 'ms';
   // laluan PDF -> kod versi fail
   Map<String, String> download = {};
@@ -39,6 +41,7 @@ class Tetapan extends ChangeNotifier {
         pemilikData = '';
         nama = '';
         jawatan = '';
+        info = {};
         download = {};
       }
       await simpan();
@@ -52,6 +55,7 @@ class Tetapan extends ChangeNotifier {
       if (!sama && pemilikData.isNotEmpty) {
         nama = '';
         jawatan = '';
+        info = {};
         download = {};
       }
       if (d != null) {
@@ -59,6 +63,9 @@ class Tetapan extends ChangeNotifier {
         download = sama ? awan : {...download, ...awan};
         nama = d['nama'] as String? ?? nama;
         jawatan = d['jawatan'] as String? ?? jawatan;
+        if (d['info'] != null) {
+          info = Map<String, String>.from(d['info'] as Map);
+        }
       }
       if (nama.isEmpty) nama = u.displayName ?? '';
       pemilikData = u.uid;
@@ -85,6 +92,7 @@ class Tetapan extends ChangeNotifier {
       saizTulisan = (d['saiz'] as num? ?? 1).toDouble();
       nama = d['nama'] as String? ?? '';
       jawatan = d['jawatan'] as String? ?? '';
+      info = Map<String, String>.from(d['info'] as Map? ?? {});
       bahasa = d['bahasa'] as String? ?? 'ms';
       pemilikData = d['pemilik'] as String? ?? '';
       download = Map<String, String>.from(d['download'] as Map? ?? {});
@@ -101,6 +109,7 @@ class Tetapan extends ChangeNotifier {
       unawaited(_dokumen(u.uid).set({
         'nama': nama,
         'jawatan': jawatan,
+        'info': info,
         'download': download,
       }).catchError((_) {}));
     }
@@ -111,6 +120,7 @@ class Tetapan extends ChangeNotifier {
       'saiz': saizTulisan,
       'nama': nama,
       'jawatan': jawatan,
+      'info': info,
       'bahasa': bahasa,
       'pemilik': pemilikData,
       'download': download,
@@ -164,6 +174,18 @@ class Profil extends StatelessWidget {
   Future<void> _sunting(BuildContext context) async {
     var nama = tetapan.nama;
     var jawatan = tetapan.jawatan;
+    final info = Map<String, String>.of(tetapan.info);
+    Widget ruang(String kunci, String label,
+            {TextInputType? jenis, int baris = 1, int? had}) =>
+        TextFormField(
+          initialValue: info[kunci],
+          keyboardType: jenis,
+          minLines: 1,
+          maxLines: baris,
+          maxLength: had,
+          decoration: InputDecoration(labelText: label.tr),
+          onChanged: (v) => info[kunci] = v.trim(),
+        );
     final simpan = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -180,6 +202,8 @@ class Profil extends StatelessWidget {
               decoration: InputDecoration(labelText: 'Jawatan'.tr),
               onChanged: (v) => jawatan = v.trim(),
             ),
+            ruang('umur', 'Umur', jenis: TextInputType.number),
+            ruang('bio', 'Bio', baris: 3, had: 150),
           ]),
         ),
         actions: [
@@ -195,6 +219,9 @@ class Profil extends StatelessWidget {
     if (simpan == true) {
       tetapan.nama = nama;
       tetapan.jawatan = jawatan;
+      info.removeWhere(
+          (k, v) => v.isEmpty || (k != 'umur' && k != 'bio'));
+      tetapan.info = info;
       await tetapan.simpan(awan: true);
     }
   }
@@ -251,6 +278,21 @@ class Profil extends StatelessWidget {
                 onTap: () => _sunting(context),
               ),
             ),
+            if (tetapan.info.isNotEmpty)
+              Card(
+                child: Column(children: [
+                  for (final (kunci, label, ikon) in const [
+                    ('bio', 'Bio', Icons.notes),
+                    ('umur', 'Umur', Icons.cake_outlined),
+                  ])
+                    if (tetapan.info[kunci] != null)
+                      ListTile(
+                        leading: Icon(ikon),
+                        title: Text(tetapan.info[kunci]!),
+                        subtitle: Text(label.tr),
+                      ),
+                ]),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
               child: Text('Download PDF (${senarai.length})',
