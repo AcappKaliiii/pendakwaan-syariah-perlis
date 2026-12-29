@@ -61,6 +61,7 @@ const _inggeris = <String, String>{
       'Could not load the PDF list. Check your internet.',
   'Cuba lagi': 'Try again',
   'Pendakwaan Syariah': 'Syariah Prosecution',
+  'Jabatan Pendakwaan Syariah': 'Syariah Prosecution Department',
   'Negeri Perlis': 'State of Perlis',
   'Rujukan enakmen dan jenis kes jenayah syariah':
       'Reference for enactments and syariah criminal case types',

@@ -107,11 +107,11 @@ class _PembukaState extends State<Pembuka> with TickerProviderStateMixin {
               const SizedBox(height: 32),
               _naik(
                 tajuk,
-                Text('Pendakwaan Syariah'.tr,
+                Text('Jabatan Pendakwaan Syariah'.tr,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 26,
+                        fontSize: 22,
                         fontWeight: FontWeight.bold)),
               ),
               const SizedBox(height: 4),
