@@ -28,10 +28,6 @@ Future<void> _bunyiKertas() async {
 // belakangnya, kemudian helaian diselak semula.
 void selakBuku(BuildContext context, VoidCallback tukar) {
   if (_sedangSelak) return;
-  if (MediaQuery.of(context).disableAnimations) {
-    tukar();
-    return;
-  }
   _sedangSelak = true;
   _bunyiKertas();
   late final OverlayEntry helaian;
@@ -58,8 +54,11 @@ class _Helaian extends StatefulWidget {
 
 class _HelaianState extends State<_Helaian>
     with SingleTickerProviderStateMixin {
+  // preserve: tetap dimainkan walaupun animasi telefon dimatikan.
   late final AnimationController masa = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1500));
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+      animationBehavior: AnimationBehavior.preserve);
   bool sudahTukar = false;
 
   @override

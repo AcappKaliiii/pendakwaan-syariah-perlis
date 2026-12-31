@@ -487,7 +487,7 @@ class HalamanTetapan extends StatelessWidget {
               context: context,
               builder: (c) => AlertDialog(
                 title: Text('Tentang aplikasi'.tr),
-                content: Text('${'Versi'.tr} 1.0'),
+                content: Text('${'Versi'.tr} 1.1'),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.pop(c),
