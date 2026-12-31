@@ -1,8 +1,28 @@
 import 'dart:math';
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 
 bool _sedangSelak = false;
+AudioPlayer? _pemain;
+
+// Bunyi kertas. Tidak menghentikan muzik yang sedang dimainkan.
+Future<void> _bunyiKertas() async {
+  try {
+    var pemain = _pemain;
+    if (pemain == null) {
+      pemain = AudioPlayer();
+      await pemain.setAudioContext(
+          AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers)
+              .build());
+      _pemain = pemain;
+    }
+    await pemain.stop();
+    await pemain.play(AssetSource('bunyi/selak.wav'));
+  } catch (_) {
+    // Tiada bunyi pun animasi tetap berjalan.
+  }
+}
 
 // Helaian hijau menutup skrin seperti muka surat buku, halaman ditukar di
 // belakangnya, kemudian helaian diselak semula.
@@ -13,6 +33,7 @@ void selakBuku(BuildContext context, VoidCallback tukar) {
     return;
   }
   _sedangSelak = true;
+  _bunyiKertas();
   late final OverlayEntry helaian;
   helaian = OverlayEntry(
     builder: (_) => _Helaian(
