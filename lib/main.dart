@@ -14,6 +14,7 @@ import 'kilau.dart';
 import 'latar.dart';
 import 'pembuka.dart';
 import 'profil.dart';
+import 'selak.dart';
 
 const hijau = Color(0xFF0B5D3B);
 const hijauGelap = Color(0xFF06331F);
@@ -364,14 +365,15 @@ class Utama extends StatelessWidget {
         _menu(Icons.star, 'Enakmen Perlis'.tr, 'Akses pantas dokumen negeri Perlis'.tr,
             () {
           final perlis = senaraiNegeri.firstWhere((n) => n.folder == 'perlis');
-          buka(context, HalamanEnakmen(negeri: perlis, pdf: pdf));
+          selakBuku(context,
+              () => buka(context, HalamanEnakmen(negeri: perlis, pdf: pdf)));
         }),
         _menu(Icons.menu_book, 'Enakmen Semua Negeri'.tr,
-            'Pilih enakmen mengikut negeri'.tr, () => pergi(1)),
+            'Pilih enakmen mengikut negeri'.tr, () => selakBuku(context, () => pergi(1))),
         _menu(Icons.gavel, 'Jenis Kes'.tr, 'Kategori dan contoh kesalahan'.tr,
-            () => pergi(2)),
+            () => selakBuku(context, () => pergi(2))),
         _menu(Icons.search, 'Carian Dokumen'.tr, 'Cari PDF merentas negeri'.tr,
-            () => pergi(3)),
+            () => selakBuku(context, () => pergi(3))),
       ],
     );
   }
@@ -400,7 +402,8 @@ class GridNegeri extends StatelessWidget {
             child: Card(
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: () => buka(context, HalamanEnakmen(negeri: n, pdf: pdf)),
+            onTap: () => selakBuku(context,
+                () => buka(context, HalamanEnakmen(negeri: n, pdf: pdf))),
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
