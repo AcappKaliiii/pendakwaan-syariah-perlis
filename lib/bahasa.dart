@@ -7,6 +7,13 @@ extension Terjemah on String {
 }
 
 const _inggeris = <String, String>{
+  'Gambar latar': 'Background image',
+  'Video latar': 'Background video',
+  'Buang latar': 'Remove background',
+  'Tukar latar': 'Change background',
+  'Video terlalu besar. Pilih video pendek.': 'Video is too large. Choose a short one.',
+  'Belum log masuk': 'Not logged in',
+  'Tambah bio': 'Add bio',
   'Gambar terlalu besar. Pilih gambar lain.': 'Image is too large. Choose another.',
   'Pilih dari galeri': 'Choose from gallery',
   'Buang gambar': 'Remove photo',

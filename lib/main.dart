@@ -248,7 +248,8 @@ class _RangkaState extends State<Rangka> {
       Profil(key: ValueKey(tetapan.bahasa)),
     ];
     return Scaffold(
-      appBar: AppBar(
+      // Profil ada gambar latar sendiri sampai ke atas skrin.
+      appBar: tab == 4 ? null : AppBar(
         backgroundColor: hijauGelap,
         foregroundColor: Colors.white,
         title: Text(tajuk[tab]),
@@ -271,7 +272,11 @@ class _RangkaState extends State<Rangka> {
       ]),
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
-        onDestinationSelected: pergi,
+        onDestinationSelected: (i) {
+          if (i == tab) return;
+          // Selak muka surat untuk semua tab kecuali Utama.
+          i == 0 ? pergi(i) : selakBuku(context, () => pergi(i));
+        },
         destinations: [
           NavigationDestination(icon: Icon(Icons.home), label: 'Utama'.tr),
           NavigationDestination(icon: Icon(Icons.menu_book), label: 'Enakmen'.tr),

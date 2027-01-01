@@ -6,8 +6,10 @@ import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:video_player/video_player.dart';
 
 import 'akaun.dart';
 import 'bahasa.dart';
@@ -93,6 +95,30 @@ class Tetapan extends ChangeNotifier {
       // Tiada internet atau pangkalan data belum sedia: guna data telefon.
       notifyListeners();
     }
+  }
+
+  // Gambar latar profil (teks base64 dalam info['latar']).
+  String? _teksLatar;
+  Uint8List? _baitLatar;
+  Uint8List? get latar {
+    final teks = info['latar'];
+    if (teks != _teksLatar) {
+      _teksLatar = teks;
+      try {
+        _baitLatar = teks == null ? null : base64Decode(teks);
+      } on FormatException {
+        _baitLatar = null;
+      }
+    }
+    return _baitLatar;
+  }
+
+  // Video latar disimpan dalam telefon sahaja (terlalu besar untuk akaun).
+  File? get video {
+    final laluan = info['video'];
+    if (laluan == null) return null;
+    final fail = File(laluan);
+    return fail.existsSync() ? fail : null;
   }
 
   Future<File> _fail() async {
@@ -238,7 +264,7 @@ class Profil extends StatelessWidget {
       tetapan.nama = nama;
       tetapan.jawatan = jawatan;
       info.removeWhere(
-          (k, v) => v.isEmpty || (k != 'umur' && k != 'bio' && k != 'gambar'));
+          (k, v) => v.isEmpty || !const ['umur', 'bio', 'gambar', 'latar', 'video'].contains(k));
       tetapan.info = info;
       await tetapan.simpan(awan: true);
     }
@@ -295,105 +321,334 @@ class Profil extends StatelessWidget {
     }
   }
 
+  // Gambar atau video latar: hanya satu pada satu masa.
+  Future<void> _gantiLatar(String? kunci, String? nilai) async {
+    final lama = tetapan.video;
+    final info = {...tetapan.info}
+      ..remove('latar')
+      ..remove('video');
+    if (kunci != null && nilai != null) info[kunci] = nilai;
+    tetapan.info = info;
+    await tetapan.simpan(awan: true);
+    if (lama != null && lama.path != nilai && await lama.exists()) {
+      await lama.delete();
+    }
+  }
+
+  Future<void> _tukarLatar(BuildContext context) async {
+    final mesej = ScaffoldMessenger.of(context);
+    void papar(String teks) =>
+        mesej.showSnackBar(SnackBar(content: Text(teks.tr)));
+    final ada = tetapan.latar != null || tetapan.video != null;
+    final pilihan = await showModalBottomSheet<String>(
+      context: context,
+      builder: (c) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.image),
+            title: Text('Gambar latar'.tr),
+            onTap: () => Navigator.pop(c, 'gambar'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.videocam),
+            title: Text('Video latar'.tr),
+            onTap: () => Navigator.pop(c, 'video'),
+          ),
+          if (ada)
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: Text('Buang latar'.tr),
+              onTap: () => Navigator.pop(c, 'buang'),
+            ),
+        ]),
+      ),
+    );
+    try {
+      if (pilihan == 'gambar') {
+        final fail = await ImagePicker().pickImage(
+            source: ImageSource.gallery,
+            maxWidth: 900,
+            maxHeight: 900,
+            imageQuality: 60);
+        if (fail == null) return;
+        final bait = await fail.readAsBytes();
+        if (bait.length > 500000) {
+          papar('Gambar terlalu besar. Pilih gambar lain.');
+          return;
+        }
+        await _gantiLatar('latar', base64Encode(bait));
+      } else if (pilihan == 'video') {
+        final fail =
+            await ImagePicker().pickVideo(source: ImageSource.gallery);
+        if (fail == null) return;
+        if (await fail.length() > 50 * 1024 * 1024) {
+          papar('Video terlalu besar. Pilih video pendek.');
+          return;
+        }
+        final dir = await getApplicationSupportDirectory();
+        final laluan =
+            '${dir.path}/latar_${DateTime.now().millisecondsSinceEpoch}.mp4';
+        await File(fail.path).copy(laluan);
+        await _gantiLatar('video', laluan);
+      } else if (pilihan == 'buang') {
+        await _gantiLatar(null, null);
+      }
+    } catch (_) {
+      papar('Gagal. Sila cuba lagi.');
+    }
+  }
+
+  Widget _bulat(IconData ikon, String tip, VoidCallback tekan) => IconButton(
+        tooltip: tip.tr,
+        style: IconButton.styleFrom(
+            backgroundColor: const Color(0x66000000),
+            foregroundColor: Colors.white),
+        icon: Icon(ikon),
+        onPressed: tekan,
+      );
+
+  Widget _kepala(BuildContext context) {
+    final video = tetapan.video;
+    final latar = tetapan.latar;
+    final warna = Theme.of(context).scaffoldBackgroundColor;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: SizedBox(
+      height: 250,
+      child: Stack(fit: StackFit.expand, children: [
+        if (video != null)
+          _VideoLatar(video, key: ValueKey(video.path))
+        else if (latar != null)
+          Image.memory(latar, fit: BoxFit.cover, gaplessPlayback: true)
+        else
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [hijau, hijauGelap],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+            ),
+            child: Icon(Icons.mosque, size: 90, color: Color(0x33D4AF37)),
+          ),
+        // Pudar ke warna halaman di bahagian bawah.
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [warna.withAlpha(0), warna],
+              stops: const [0.55, 1],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
+          ),
+        ),
+        SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: Row(children: [
+                _bulat(Icons.edit, 'Tukar latar', () => _tukarLatar(context)),
+                const Spacer(),
+                _bulat(Icons.settings, 'Tetapan',
+                    () => buka(context, const HalamanTetapan())),
+              ]),
+            ),
+          ),
+        ),
+      ]),
+      ),
+    );
+  }
+
+  Widget _pil(IconData ikon, String teks, VoidCallback tekan) =>
+      OutlinedButton.icon(
+        onPressed: tekan,
+        icon: Icon(ikon, size: 18),
+        label: Text(teks),
+      );
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: tetapan,
       builder: (context, _) {
         final gambar = tetapan.gambar;
-        final senarai = tetapan.download.keys.toList().reversed.toList();
+        final kelabu = Theme.of(context).colorScheme.onSurfaceVariant;
+        final bio = tetapan.info['bio'];
+        final umur = tetapan.info['umur'];
         return ListView(
-          padding: const EdgeInsets.all(12),
+          padding: EdgeInsets.zero,
           children: [
-            if (tetapan.emel.isEmpty)
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.login),
-                  title: Text('Log masuk atau daftar'.tr),
-                  subtitle: Text('Simpan senarai download dalam akaun anda'.tr),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => buka(context, const HalamanLogMasuk()),
-                ),
-              )
-            else
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.verified_user),
-                  title: Text(tetapan.emel),
-                  trailing: TextButton(
-                    onPressed: () async {
-                      if (await sahkan(context, 'Log keluar?'.tr)) {
-                        await logKeluar();
-                      }
-                    },
-                    child: Text('Log keluar'.tr),
-                  ),
-                ),
-              ),
-            Card(
-              child: ListTile(
-                contentPadding: const EdgeInsets.all(16),
-                leading: GestureDetector(
-                  onTap: () => _tukarGambar(context),
-                  child: Stack(clipBehavior: Clip.none, children: [
-                    CircleAvatar(
-                      radius: 28,
-                      backgroundColor: hijau,
-                      foregroundColor: emas,
-                      backgroundImage:
-                          gambar == null ? null : MemoryImage(gambar),
-                      child: gambar == null
-                          ? const Icon(Icons.person, size: 32)
-                          : null,
-                    ),
-                    const Positioned(
-                      right: -4,
-                      bottom: -4,
-                      child: CircleAvatar(
-                        radius: 11,
-                        backgroundColor: emas,
-                        child: Icon(Icons.photo_camera,
-                            size: 13, color: Colors.white),
+            _kepala(context),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                              tetapan.nama.isEmpty
+                                  ? 'Nama anda'.tr
+                                  : tetapan.nama,
+                              style: const TextStyle(
+                                  fontSize: 28, fontWeight: FontWeight.bold)),
+                          Text(
+                              tetapan.emel.isEmpty
+                                  ? 'Belum log masuk'.tr
+                                  : tetapan.emel,
+                              style: TextStyle(color: kelabu)),
+                          const SizedBox(height: 12),
+                          Text(
+                              tetapan.jawatan.isEmpty
+                                  ? 'Jawatan'.tr
+                                  : tetapan.jawatan,
+                              style: const TextStyle(
+                                  fontSize: 17, fontWeight: FontWeight.w600)),
+                          if (umur != null)
+                            Text('${'Umur'.tr}: $umur',
+                                style: TextStyle(color: kelabu)),
+                        ],
                       ),
+                    ),
+                    const SizedBox(width: 12),
+                    GestureDetector(
+                      onTap: () => _tukarGambar(context),
+                      child: Stack(clipBehavior: Clip.none, children: [
+                        CircleAvatar(
+                          radius: 48,
+                          backgroundColor: hijau,
+                          foregroundColor: emas,
+                          backgroundImage:
+                              gambar == null ? null : MemoryImage(gambar),
+                          child: gambar == null
+                              ? const Icon(Icons.person, size: 52)
+                              : null,
+                        ),
+                        const Positioned(
+                          right: -2,
+                          bottom: -2,
+                          child: CircleAvatar(
+                            radius: 15,
+                            backgroundColor: emas,
+                            child: Icon(Icons.add,
+                                size: 20, color: Colors.white),
+                          ),
+                        ),
+                      ]),
                     ),
                   ]),
-                ),
-                title: Text(
-                    tetapan.nama.isEmpty ? 'Nama anda'.tr : tetapan.nama,
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
-                subtitle: Text(
-                    tetapan.jawatan.isEmpty ? 'Jawatan'.tr : tetapan.jawatan),
-                trailing: const Icon(Icons.edit),
-                onTap: () => _sunting(context),
+                  const SizedBox(height: 14),
+                  ActionChip(
+                    avatar: Icon(bio == null ? Icons.add : Icons.notes),
+                    label: Text(bio ?? 'Tambah bio'.tr, maxLines: 3),
+                    onPressed: () => _sunting(context),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 10, runSpacing: 4, children: [
+                    _pil(
+                        Icons.picture_as_pdf,
+                        'Download PDF (${tetapan.download.length})',
+                        () => buka(context, const HalamanDownload())),
+                    _pil(Icons.edit_note, 'Sunting profil'.tr,
+                        () => _sunting(context)),
+                    if (tetapan.emel.isEmpty)
+                      _pil(Icons.login, 'Log masuk atau daftar'.tr,
+                          () => buka(context, const HalamanLogMasuk()))
+                    else
+                      _pil(Icons.logout, 'Log keluar'.tr, () async {
+                        if (await sahkan(context, 'Log keluar?'.tr)) {
+                          await logKeluar();
+                        }
+                      }),
+                  ]),
+                ],
               ),
             ),
-            if (tetapan.info['bio'] != null || tetapan.info['umur'] != null)
-              Card(
-                child: Column(children: [
-                  for (final (kunci, label, ikon) in const [
-                    ('bio', 'Bio', Icons.notes),
-                    ('umur', 'Umur', Icons.cake_outlined),
-                  ])
-                    if (tetapan.info[kunci] != null)
-                      ListTile(
-                        leading: Icon(ikon),
-                        title: Text(tetapan.info[kunci]!),
-                        subtitle: Text(label.tr),
-                      ),
-                ]),
-              ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
-              child: Text('Download PDF (${senarai.length})',
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.bold)),
-            ),
-            if (senarai.isEmpty)
-              Padding(
-                padding: EdgeInsets.all(24),
-                child: Text('PDF yang anda buka akan muncul di sini.'.tr,
-                    textAlign: TextAlign.center),
-              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+// Video latar: berulang tanpa bunyi.
+class _VideoLatar extends StatefulWidget {
+  const _VideoLatar(this.fail, {super.key});
+  final File fail;
+
+  @override
+  State<_VideoLatar> createState() => _VideoLatarState();
+}
+
+class _VideoLatarState extends State<_VideoLatar> {
+  late final VideoPlayerController pemain = VideoPlayerController.file(
+      widget.fail,
+      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true));
+
+  @override
+  void initState() {
+    super.initState();
+    _mula();
+  }
+
+  Future<void> _mula() async {
+    try {
+      await pemain.initialize();
+      await pemain.setVolume(0);
+      await pemain.setLooping(true);
+      await pemain.play();
+      if (mounted) setState(() {});
+    } catch (_) {
+      // Format tidak disokong: kekal latar hijau.
+    }
+  }
+
+  @override
+  void dispose() {
+    pemain.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!pemain.value.isInitialized) return const ColoredBox(color: hijauGelap);
+    return FittedBox(
+      fit: BoxFit.cover,
+      clipBehavior: Clip.hardEdge,
+      child: SizedBox(
+        width: pemain.value.size.width,
+        height: pemain.value.size.height,
+        child: VideoPlayer(pemain),
+      ),
+    );
+  }
+}
+
+class HalamanDownload extends StatelessWidget {
+  const HalamanDownload({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: tetapan,
+      builder: (context, _) {
+        final senarai = tetapan.download.keys.toList().reversed.toList();
+        return Scaffold(
+          appBar: AppBar(title: Text('Download PDF (${senarai.length})')),
+          body: senarai.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text('PDF yang anda buka akan muncul di sini.'.tr,
+                        textAlign: TextAlign.center),
+                  ),
+                )
+              : ListView(padding: const EdgeInsets.all(12), children: [
             for (final p in senarai)
               Card(
                 child: ListTile(
@@ -412,7 +667,7 @@ class Profil extends StatelessWidget {
                   onTap: () => buka(context, HalamanPdf(p)),
                 ),
               ),
-          ],
+                ]),
         );
       },
     );
