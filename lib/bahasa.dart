@@ -7,6 +7,8 @@ extension Terjemah on String {
 }
 
 const _inggeris = <String, String>{
+  'Potong latar': 'Crop background',
+  'Seret untuk gerakkan, cubit untuk besarkan.': 'Drag to move, pinch to zoom.',
   'Gambar latar': 'Background image',
   'Video latar': 'Background video',
   'Buang latar': 'Remove background',

@@ -264,7 +264,8 @@ class Profil extends StatelessWidget {
       tetapan.nama = nama;
       tetapan.jawatan = jawatan;
       info.removeWhere(
-          (k, v) => v.isEmpty || !const ['umur', 'bio', 'gambar', 'latar', 'video'].contains(k));
+          (k, v) => v.isEmpty || !const ['umur', 'bio', 'gambar', 'latar', 'video', 'potong']
+          .contains(k));
       tetapan.info = info;
       await tetapan.simpan(awan: true);
     }
@@ -322,12 +323,15 @@ class Profil extends StatelessWidget {
   }
 
   // Gambar atau video latar: hanya satu pada satu masa.
-  Future<void> _gantiLatar(String? kunci, String? nilai) async {
+  Future<void> _gantiLatar(String? kunci, String? nilai,
+      [String? potong]) async {
     final lama = tetapan.video;
     final info = {...tetapan.info}
       ..remove('latar')
-      ..remove('video');
+      ..remove('video')
+      ..remove('potong');
     if (kunci != null && nilai != null) info[kunci] = nilai;
+    if (potong != null) info['potong'] = potong;
     tetapan.info = info;
     await tetapan.simpan(awan: true);
     if (lama != null && lama.path != nilai && await lama.exists()) {
@@ -376,7 +380,13 @@ class Profil extends StatelessWidget {
           papar('Gambar terlalu besar. Pilih gambar lain.');
           return;
         }
-        await _gantiLatar('latar', base64Encode(bait));
+        if (!context.mounted) return;
+        final potong = await _potong(
+            context,
+            (a) => Image.memory(bait,
+                fit: BoxFit.cover, alignment: a, gaplessPlayback: true));
+        if (potong == null) return;
+        await _gantiLatar('latar', base64Encode(bait), potong);
       } else if (pilihan == 'video') {
         final fail =
             await ImagePicker().pickVideo(source: ImageSource.gallery);
@@ -388,8 +398,15 @@ class Profil extends StatelessWidget {
         final dir = await getApplicationSupportDirectory();
         final laluan =
             '${dir.path}/latar_${DateTime.now().millisecondsSinceEpoch}.mp4';
-        await File(fail.path).copy(laluan);
-        await _gantiLatar('video', laluan);
+        final salinan = await File(fail.path).copy(laluan);
+        if (!context.mounted) return;
+        final potong = await _potong(
+            context, (a) => _VideoLatar(salinan, sejajar: a));
+        if (potong == null) {
+          await salinan.delete();
+          return;
+        }
+        await _gantiLatar('video', laluan, potong);
       } else if (pilihan == 'buang') {
         await _gantiLatar(null, null);
       }
@@ -397,6 +414,11 @@ class Profil extends StatelessWidget {
       papar('Gagal. Sila cuba lagi.');
     }
   }
+
+  Future<String?> _potong(
+          BuildContext context, Widget Function(Alignment) isi) =>
+      Navigator.push<String>(
+          context, MaterialPageRoute(builder: (_) => _HalamanPotong(isi)));
 
   Widget _bulat(IconData ikon, String tip, VoidCallback tekan) => IconButton(
         tooltip: tip.tr,
@@ -408,6 +430,7 @@ class Profil extends StatelessWidget {
       );
 
   Widget _kepala(BuildContext context) {
+    final gambar = tetapan.gambar;
     final video = tetapan.video;
     final latar = tetapan.latar;
     final warna = Theme.of(context).scaffoldBackgroundColor;
@@ -417,9 +440,14 @@ class Profil extends StatelessWidget {
       height: 250,
       child: Stack(fit: StackFit.expand, children: [
         if (video != null)
-          _VideoLatar(video, key: ValueKey(video.path))
+          _dipotong(
+              tetapan.info['potong'],
+              (a) => _VideoLatar(video, key: ValueKey(video.path), sejajar: a))
         else if (latar != null)
-          Image.memory(latar, fit: BoxFit.cover, gaplessPlayback: true)
+          _dipotong(
+              tetapan.info['potong'],
+              (a) => Image.memory(latar,
+                  fit: BoxFit.cover, alignment: a, gaplessPlayback: true))
         else
           const DecoratedBox(
             decoration: BoxDecoration(
@@ -441,6 +469,35 @@ class Profil extends StatelessWidget {
               end: Alignment.bottomCenter,
             ),
           ),
+        ),
+        Positioned(
+          right: 22,
+          bottom: 22,
+          child: GestureDetector(
+                      onTap: () => _tukarGambar(context),
+                      child: Stack(clipBehavior: Clip.none, children: [
+                        CircleAvatar(
+                          radius: 48,
+                          backgroundColor: hijau,
+                          foregroundColor: emas,
+                          backgroundImage:
+                              gambar == null ? null : MemoryImage(gambar),
+                          child: gambar == null
+                              ? const Icon(Icons.person, size: 52)
+                              : null,
+                        ),
+                        const Positioned(
+                          right: -2,
+                          bottom: -2,
+                          child: CircleAvatar(
+                            radius: 15,
+                            backgroundColor: emas,
+                            child: Icon(Icons.add,
+                                size: 20, color: Colors.white),
+                          ),
+                        ),
+                      ]),
+                    ),
         ),
         SafeArea(
           child: Padding(
@@ -473,7 +530,6 @@ class Profil extends StatelessWidget {
     return ListenableBuilder(
       listenable: tetapan,
       builder: (context, _) {
-        final gambar = tetapan.gambar;
         final kelabu = Theme.of(context).colorScheme.onSurfaceVariant;
         final bio = tetapan.info['bio'];
         final umur = tetapan.info['umur'];
@@ -515,32 +571,6 @@ class Profil extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    GestureDetector(
-                      onTap: () => _tukarGambar(context),
-                      child: Stack(clipBehavior: Clip.none, children: [
-                        CircleAvatar(
-                          radius: 48,
-                          backgroundColor: hijau,
-                          foregroundColor: emas,
-                          backgroundImage:
-                              gambar == null ? null : MemoryImage(gambar),
-                          child: gambar == null
-                              ? const Icon(Icons.person, size: 52)
-                              : null,
-                        ),
-                        const Positioned(
-                          right: -2,
-                          bottom: -2,
-                          child: CircleAvatar(
-                            radius: 15,
-                            backgroundColor: emas,
-                            child: Icon(Icons.add,
-                                size: 20, color: Colors.white),
-                          ),
-                        ),
-                      ]),
-                    ),
                   ]),
                   const SizedBox(height: 14),
                   ActionChip(
@@ -578,8 +608,9 @@ class Profil extends StatelessWidget {
 
 // Video latar: berulang tanpa bunyi.
 class _VideoLatar extends StatefulWidget {
-  const _VideoLatar(this.fail, {super.key});
+  const _VideoLatar(this.fail, {super.key, this.sejajar = Alignment.center});
   final File fail;
+  final Alignment sejajar;
 
   @override
   State<_VideoLatar> createState() => _VideoLatarState();
@@ -619,11 +650,107 @@ class _VideoLatarState extends State<_VideoLatar> {
     if (!pemain.value.isInitialized) return const ColoredBox(color: hijauGelap);
     return FittedBox(
       fit: BoxFit.cover,
+      alignment: widget.sejajar,
       clipBehavior: Clip.hardEdge,
       child: SizedBox(
         width: pemain.value.size.width,
         height: pemain.value.size.height,
         child: VideoPlayer(pemain),
+      ),
+    );
+  }
+}
+
+// Potongan disimpan sebagai "zum,x,y"; fail asal tidak diubah.
+Widget _dipotong(String? potong, Widget Function(Alignment) isi) {
+  final n = (potong ?? '').split(',').map(double.tryParse).toList();
+  final ada = n.length == 3 && !n.contains(null);
+  final zum = ada ? n[0]! : 1.0;
+  final a = ada ? Alignment(n[1]!, n[2]!) : Alignment.center;
+  return ClipRect(
+      child: Transform.scale(scale: zum, alignment: a, child: isi(a)));
+}
+
+// Seret dan cubit untuk pilih bahagian latar, kemudian sahkan.
+class _HalamanPotong extends StatefulWidget {
+  const _HalamanPotong(this.isi);
+  final Widget Function(Alignment) isi;
+
+  @override
+  State<_HalamanPotong> createState() => _HalamanPotongState();
+}
+
+class _HalamanPotongState extends State<_HalamanPotong> {
+  double zum = 1, x = 0, y = 0;
+  double zumMula = 1;
+
+  @override
+  Widget build(BuildContext context) {
+    final lebar = MediaQuery.of(context).size.width;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: Colors.black,
+        foregroundColor: Colors.white,
+        title: Text('Potong latar'.tr),
+      ),
+      body: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onScaleStart: (_) => zumMula = zum,
+        onScaleUpdate: (d) => setState(() {
+          zum = (zumMula * d.scale).clamp(1.0, 4.0).toDouble();
+          // Seret ke kanan menunjukkan bahagian kiri, dan sebaliknya.
+          x = (x - d.focalPointDelta.dx * 2 / (lebar * (zum - 0.6)))
+              .clamp(-1.0, 1.0)
+              .toDouble();
+          y = (y - d.focalPointDelta.dy * 2 / (250 * zum))
+              .clamp(-1.0, 1.0)
+              .toDouble();
+        }),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Container(
+            height: 250,
+            width: lebar,
+            foregroundDecoration:
+                BoxDecoration(border: Border.all(color: emas, width: 2)),
+            child: _dipotong('$zum,$x,$y', widget.isi),
+          ),
+          const SizedBox(height: 16),
+          Text('Seret untuk gerakkan, cubit untuk besarkan.'.tr,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70)),
+          Slider(
+            value: zum,
+            min: 1,
+            max: 4,
+            activeColor: emas,
+            onChanged: (v) => setState(() => zum = v),
+          ),
+        ]),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(children: [
+            Expanded(
+              child: OutlinedButton(
+                style:
+                    OutlinedButton.styleFrom(foregroundColor: Colors.white),
+                onPressed: () => Navigator.pop(context),
+                child: Text('Batal'.tr),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                    backgroundColor: hijau, foregroundColor: Colors.white),
+                onPressed: () => Navigator.pop(context, '$zum,$x,$y'),
+                child: Text('Simpan'.tr),
+              ),
+            ),
+          ]),
+        ),
       ),
     );
   }
